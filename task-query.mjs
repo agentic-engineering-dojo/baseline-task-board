@@ -14,3 +14,14 @@ export function searchTasks(tasks, keyword) {
     return words.every(word => text.includes(word));
   });
 }
+
+/**
+ * ステータスと担当者（利用者ID）で絞り込む。
+ * 未指定（undefined・null・空文字）の条件は絞り込みに使わない。
+ */
+export function filterTasks(tasks, { status, assigneeId } = {}) {
+  return tasks.filter(task =>
+    (!status || task.status === status) &&
+    (!assigneeId || task.assigneeId === assigneeId)
+  );
+}

@@ -15,9 +15,20 @@ async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function fetchTasks(keyword: string): Promise<{ tasks: Task[] }> {
-  const query = keyword ? `?q=${encodeURIComponent(keyword)}` : "";
-  return getJson<{ tasks: Task[] }>(`/api/tasks${query}`);
+type Status = Task["status"];
+const statuses: Status[] = ["未着手", "進行中", "完了"];
+
+// 一覧に適用中の条件。空文字は「指定なし」
+type Conditions = { keyword: string; status: Status | ""; assigneeId: string };
+const noConditions: Conditions = { keyword: "", status: "", assigneeId: "" };
+
+function fetchTasks({ keyword, status, assigneeId }: Conditions): Promise<{ tasks: Task[] }> {
+  const params = new URLSearchParams();
+  if (keyword) params.set("q", keyword);
+  if (status) params.set("status", status);
+  if (assigneeId) params.set("assignee", assigneeId);
+  const query = params.toString();
+  return getJson<{ tasks: Task[] }>(`/api/tasks${query ? `?${query}` : ""}`);
 }
 
 function App() {
@@ -26,11 +37,11 @@ function App() {
   const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState(true);
   const [keywordInput, setKeywordInput] = React.useState("");
-  // 最後に検索を実行したキーワード。入力しただけの語は含まない
-  const [keyword, setKeyword] = React.useState("");
+  // keyword は最後に検索を実行したキーワード。入力しただけの語は含まない
+  const [conditions, setConditions] = React.useState<Conditions>(noConditions);
 
   React.useEffect(() => {
-    Promise.all([getJson<Session>("/api/session"), fetchTasks("")])
+    Promise.all([getJson<Session>("/api/session"), fetchTasks(noConditions)])
       .then(([session, result]) => { setSession(session); setTasks(result.tasks); })
       .catch((error: Error) => setError(error.message))
       .finally(() => setPending(false));
@@ -41,7 +52,7 @@ function App() {
     setPending(true);
     try {
       const next = await getJson<Session>(`/api/session?user=${encodeURIComponent(userId)}`, { method: "POST" });
-      const result = await fetchTasks(keyword);
+      const result = await fetchTasks(conditions);
       setSession(next);
       setTasks(result.tasks);
     } catch (error) {
@@ -51,20 +62,23 @@ function App() {
     }
   }
 
-  async function search(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const next = keywordInput.trim();
+  async function applyConditions(next: Conditions) {
     setError("");
     setPending(true);
     try {
       const result = await fetchTasks(next);
-      setKeyword(next);
+      setConditions(next);
       setTasks(result.tasks);
     } catch (error) {
       setError(error instanceof Error ? error.message : "検索に失敗しました。");
     } finally {
       setPending(false);
     }
+  }
+
+  function search(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void applyConditions({ ...conditions, keyword: keywordInput.trim() });
   }
 
   return (
@@ -78,10 +92,22 @@ function App() {
         </label>}
       </header>
       {error && <p className="error" role="alert">{error}</p>}
-      <form className="search" role="search" onSubmit={event => void search(event)}>
+      <form className="search" role="search" onSubmit={search}>
         <label htmlFor="keyword">キーワード</label>
         <input id="keyword" type="search" value={keywordInput} placeholder="タイトル・説明文を検索" onChange={event => setKeywordInput(event.target.value)} />
         <button type="submit" disabled={pending}>検索</button>
+        <label htmlFor="status">ステータス</label>
+        <select id="status" value={conditions.status} disabled={pending}
+          onChange={event => void applyConditions({ ...conditions, status: event.target.value as Status | "" })}>
+          <option value="">すべて</option>
+          {statuses.map(status => <option value={status} key={status}>{status}</option>)}
+        </select>
+        <label htmlFor="assignee">担当者</label>
+        <select id="assignee" value={conditions.assigneeId} disabled={pending}
+          onChange={event => void applyConditions({ ...conditions, assigneeId: event.target.value })}>
+          <option value="">すべて</option>
+          {session?.users.map(user => <option value={user.id} key={user.id}>{user.name}</option>)}
+        </select>
       </form>
       <section aria-label="タスク一覧" aria-busy={pending}>
         <div className="list-header"><h2>タスク一覧</h2><span>{pending ? "読み込み中…" : `${tasks.length}件`}</span></div>
