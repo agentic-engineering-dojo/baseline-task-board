@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tasks, users } from "../data.mjs";
+import { tasks, users } from "../server/data.mjs";
 // 未実装の関数があっても AC ごとに失敗が分かるよう、名前空間で import する
-import * as query from "../task-query.mjs";
+import * as query from "../server/task-query.mjs";
 
 const user = (id) => users.find((u) => u.id === id);
 const ids = (list) => list.map((task) => task.id);

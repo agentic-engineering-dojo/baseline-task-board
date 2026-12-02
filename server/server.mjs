@@ -4,11 +4,11 @@ import { tasks, users } from "./data.mjs";
 import { queryTasks } from "./task-query.mjs";
 
 const staticFiles = new Map([
-  ["/", ["./index.html", "text/html; charset=utf-8"]],
-  ["/styles.css", ["./styles.css", "text/css; charset=utf-8"]],
-  ["/app.js", ["./dist/app.js", "text/javascript; charset=utf-8"]],
-  ["/vendor/react.js", ["./node_modules/react/umd/react.development.js", "text/javascript; charset=utf-8"]],
-  ["/vendor/react-dom.js", ["./node_modules/react-dom/umd/react-dom.development.js", "text/javascript; charset=utf-8"]]
+  ["/", ["../index.html", "text/html; charset=utf-8"]],
+  ["/styles.css", ["../styles.css", "text/css; charset=utf-8"]],
+  ["/app.js", ["../dist/app.js", "text/javascript; charset=utf-8"]],
+  ["/vendor/react.js", ["../node_modules/react/umd/react.development.js", "text/javascript; charset=utf-8"]],
+  ["/vendor/react-dom.js", ["../node_modules/react-dom/umd/react-dom.development.js", "text/javascript; charset=utf-8"]]
 ]);
 
 function json(response, status, data) {

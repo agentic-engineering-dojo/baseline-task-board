@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tasks } from "../data.mjs";
-import { searchTasks } from "../task-query.mjs";
+import { tasks } from "../server/data.mjs";
+import { searchTasks } from "../server/task-query.mjs";
 
 const ids = (keyword) => searchTasks(tasks, keyword).map((task) => task.id);
 const allIds = tasks.map((task) => task.id);

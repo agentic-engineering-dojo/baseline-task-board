@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tasks } from "../data.mjs";
-import { filterTasks, paginateTasks } from "../task-query.mjs";
+import { tasks } from "../server/data.mjs";
+import { filterTasks, paginateTasks } from "../server/task-query.mjs";
 
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => `T-${String(from + i).padStart(3, "0")}`);
 const ids = (result) => result.tasks.map((task) => task.id);

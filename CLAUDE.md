@@ -20,7 +20,7 @@ README に記載された、このリポジトリの課題（120分）:
 4. **Refactor**: テストが通ったまま整理する。最後に `npm test` と `npm run build` が両方成功することを確認する。
 
 - 実装中に仕様の不足や誤りに気づいたら、コードより先に仕様を直し、ユーザーに伝える。
-- 自動テストできるロジック（検索・絞り込み・ページネーション・閲覧権限）はサーバー側の `.mjs` に純粋関数として置き、テストから import する。`server.mjs` は import すると listen するので、テストから直接 import しない。
+- 自動テストできるロジック（検索・絞り込み・ページネーション・閲覧権限）は `server/` の `.mjs` に純粋関数として置き、テストから import する。`server.mjs` は import すると listen するので、テストから直接 import しない。
 - `src/app.tsx` は通常のスクリプトとして読み込まれ export できないため、テストから import できない。クライアントだけの振る舞い（URL による条件の維持など）は、仕様の「検証方法」に手動確認の手順を書き、ブラウザで確認した結果をユーザーに報告する。
 - 仕様・テストなしで変更してよいのは、ドキュメントと見た目だけの CSS 変更に限る。
 - 振る舞いを変えないリファクタも仕様なしで行ってよい。ただし、既存のテストの期待値を変えずに `npm test`・`npm run build`・`npm run lint` を成功させる。`src/app.tsx` を変えた場合は、関係する既存の仕様の「検証方法」の手動確認も行い、結果をユーザーに報告する。文言・URL・API の応答・見た目など、振る舞いの変更が混ざる場合は、その部分を切り出して通常の手順で進める。コミットは `refactor:` で始め、振る舞いの変更とは分ける。
@@ -58,15 +58,15 @@ npm run lint          # ESLint で全ファイルをチェック
 
 ## 構成
 
-- **`server.mjs`** — 127.0.0.1 で待ち受ける `node:http` のサーバー。決められた静的ファイル（`staticFiles` の Map）と、次の3つの API を提供。
+- **`server/server.mjs`** — 127.0.0.1 で待ち受ける `node:http` のサーバー。決められた静的ファイル（`staticFiles` の Map）と、次の3つの API を提供。
   - `GET /api/session` → `{ currentUser, users }`（利用者は `{ id, name, role }`）
   - `POST /api/session?user=<id>` → HttpOnly の `demo-user` Cookie を設定
-  - `GET /api/tasks?q=&status=&assignee=&page=` → `{ tasks, total, page, perPage, totalPages }`。現在の利用者が閲覧できるタスクだけを対象に、`task-query.mjs` の `queryTasks` で検索・絞り込み・ページ分けする
+  - `GET /api/tasks?q=&status=&assignee=&page=` → `{ tasks, total, page, perPage, totalPages }`。現在の利用者が閲覧できるタスクだけを対象に、`server/task-query.mjs` の `queryTasks` で検索・絞り込み・ページ分けする
   - `currentUser(request)` は `demo-user` Cookie から利用者を決め、該当がなければ `users[0]` を使う。新しいルートや静的ファイルはここに明示的に追加する。それ以外のパスは JSON の 404 を返す。
-- **`data.mjs`** — メモリ上の架空データ。タスクは決まった規則で生成され、`status`・`assigneeId`・`viewerIds` はインデックスに応じて順番に割り当てられる。`viewerIds` が閲覧リストで、利用者の `role` が `admin` ならすべて、`member` なら `viewerIds` に含まれるタスクだけを閲覧できる（判定は `task-query.mjs` の `visibleTasks`）。クライアントは `/api/tasks` が返したものをすべて受け取るので、アクセス制御はサーバー側で行う。
+- **`server/data.mjs`** — メモリ上の架空データ。タスクは決まった規則で生成され、`status`・`assigneeId`・`viewerIds` はインデックスに応じて順番に割り当てられる。`viewerIds` が閲覧リストで、利用者の `role` が `admin` ならすべて、`member` なら `viewerIds` に含まれるタスクだけを閲覧できる（判定は `server/task-query.mjs` の `visibleTasks`）。クライアントは `/api/tasks` が返したものをすべて受け取るので、アクセス制御はサーバー側で行う。
 - **`src/app.tsx`** — クライアントのすべて（`App` コンポーネント1つ）。`tsc` で `dist/app.js` にコンパイルされる。
 - **`index.html`** — `node_modules` 内の React/ReactDOM の **UMD 開発版**（`/vendor/*.js` として配信）を読み込んだあと、`/app.js` を通常の（モジュールではない）スクリプトとして読み込む。
 
 ### クライアントのビルドに関する制約
 
-バンドラーはなし。`app.tsx` はグローバルの `React`/`ReactDOM` を使い（`allowUmdGlobalAccess`）、通常のスクリプトとして読み込まれる。そのため `src/` に実行時の `import`/`export` 文や、実行時に使う npm パッケージを追加しない。ブラウザで解決できず動かなくなる。型だけの import（例: `typeof import("react-dom/client")`）はコンパイル時に消えるので問題なし。クライアントのファイルを増やす場合は、それぞれを `dist/` に出力し、`server.mjs` の `staticFiles` と `index.html` の両方に追加する。
+バンドラーはなし。`app.tsx` はグローバルの `React`/`ReactDOM` を使い（`allowUmdGlobalAccess`）、通常のスクリプトとして読み込まれる。そのため `src/` に実行時の `import`/`export` 文や、実行時に使う npm パッケージを追加しない。ブラウザで解決できず動かなくなる。型だけの import（例: `typeof import("react-dom/client")`）はコンパイル時に消えるので問題なし。クライアントのファイルを増やす場合は、それぞれを `dist/` に出力し、`server/server.mjs` の `staticFiles` と `index.html` の両方に追加する。

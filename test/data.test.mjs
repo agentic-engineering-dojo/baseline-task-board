@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tasks, users } from "../data.mjs";
+import { tasks, users } from "../server/data.mjs";
 
 test("架空データ: タスク24件、ID重複なし", () => {
   assert.equal(tasks.length, 24);
