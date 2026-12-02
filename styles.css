@@ -1,28 +1,152 @@
-:root { color-scheme: light; font-family: system-ui, sans-serif; color: #182936; background: #f3f6f8; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-.container { max-width: 1050px; padding: 42px 24px; margin: auto; }
-.page-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
-.eyebrow { color: #27695f; font-weight: 700; font-size: .84rem; margin: 0 0 4px; }
-h1, h2 { margin: 0; }
-h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); }
-h2 { font-size: 1.15rem; }
-.user-select { display: grid; gap: 4px; font-size: .85rem; color: #40545f; }
-select { font: inherit; color: inherit; border: 1px solid #b8c8cf; border-radius: 6px; padding: 7px 10px; background: white; }
-section { background: white; border: 1px solid #dbe4ea; border-radius: 12px; overflow: hidden; }
-.list-header { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; }
-.list-header span, .description, .task-id { color: #50646f; font-size: .85rem; }
-.description { margin-top: 3px; }
-.table-scroll { overflow-x: auto; }
-table { width: 100%; min-width: 500px; border-collapse: collapse; text-align: left; }
-th, td { padding: 12px 20px; border-top: 1px solid #e3eaef; }
-th { background: #eef4f6; font-size: .85rem; }
-.status { display: inline-block; white-space: nowrap; padding: 3px 8px; border-radius: 4px; color: #43545f; background: #edf1f4; font-size: .81rem; }
-.status[data-status="進行中"] { color: #684814; background: #fcf0d7; }
-.status[data-status="完了"] { color: #205b4a; background: #e0f3e9; }
-.error { color: #8b2328; }
-.search { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; font-size: .9rem; color: #40545f; }
-.search input { flex: 1; min-width: 200px; font: inherit; color: #182936; border: 1px solid #b8c8cf; border-radius: 6px; padding: 7px 10px; background: white; }
-.search button { font: inherit; border: 0; border-radius: 6px; padding: 8px 16px; color: white; background: #27695f; cursor: pointer; }
-.search button:disabled { opacity: .6; cursor: default; }
-.empty { margin: 0; padding: 24px 20px; border-top: 1px solid #e3eaef; color: #50646f; }
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  color: #182936;
+  background: #f3f6f8;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+.container {
+  max-width: 1050px;
+  padding: 42px 24px;
+  margin: auto;
+}
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+.eyebrow {
+  color: #27695f;
+  font-weight: 700;
+  font-size: 0.84rem;
+  margin: 0 0 4px;
+}
+h1,
+h2 {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.9rem, 5vw, 2.6rem);
+}
+h2 {
+  font-size: 1.15rem;
+}
+.user-select {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: #40545f;
+}
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #b8c8cf;
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: white;
+}
+section {
+  background: white;
+  border: 1px solid #dbe4ea;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.list-header {
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.list-header span,
+.description,
+.task-id {
+  color: #50646f;
+  font-size: 0.85rem;
+}
+.description {
+  margin-top: 3px;
+}
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+  text-align: left;
+}
+th,
+td {
+  padding: 12px 20px;
+  border-top: 1px solid #e3eaef;
+}
+th {
+  background: #eef4f6;
+  font-size: 0.85rem;
+}
+.status {
+  display: inline-block;
+  white-space: nowrap;
+  padding: 3px 8px;
+  border-radius: 4px;
+  color: #43545f;
+  background: #edf1f4;
+  font-size: 0.81rem;
+}
+.status[data-status="進行中"] {
+  color: #684814;
+  background: #fcf0d7;
+}
+.status[data-status="完了"] {
+  color: #205b4a;
+  background: #e0f3e9;
+}
+.error {
+  color: #8b2328;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+  color: #40545f;
+}
+.search input {
+  flex: 1;
+  min-width: 200px;
+  font: inherit;
+  color: #182936;
+  border: 1px solid #b8c8cf;
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: white;
+}
+.search button {
+  font: inherit;
+  border: 0;
+  border-radius: 6px;
+  padding: 8px 16px;
+  color: white;
+  background: #27695f;
+  cursor: pointer;
+}
+.search button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.empty {
+  margin: 0;
+  padding: 24px 20px;
+  border-top: 1px solid #e3eaef;
+  color: #50646f;
+}

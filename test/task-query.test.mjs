@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { tasks } from "../data.mjs";
 import { searchTasks } from "../task-query.mjs";
 
-const ids = keyword => searchTasks(tasks, keyword).map(task => task.id);
-const allIds = tasks.map(task => task.id);
+const ids = (keyword) => searchTasks(tasks, keyword).map((task) => task.id);
+const allIds = tasks.map((task) => task.id);
 
 test("AC1: キーワードが空なら全タスクを元の順序で返す", () => {
   assert.deepEqual(ids(undefined), allIds);

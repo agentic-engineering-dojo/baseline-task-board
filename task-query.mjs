@@ -1,5 +1,5 @@
 // 全角英数字を半角にそろえ（NFKC）、大文字・小文字を区別しないよう小文字にする
-const normalize = text => text.normalize("NFKC").toLowerCase();
+const normalize = (text) => text.normalize("NFKC").toLowerCase();
 
 /**
  * タイトルと説明文をキーワードで検索する。
@@ -7,11 +7,13 @@ const normalize = text => text.normalize("NFKC").toLowerCase();
  * キーワードが空なら全タスクを返す。
  */
 export function searchTasks(tasks, keyword) {
-  const words = normalize(keyword ?? "").split(/\s+/).filter(Boolean);
+  const words = normalize(keyword ?? "")
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length === 0) return tasks;
-  return tasks.filter(task => {
+  return tasks.filter((task) => {
     const text = normalize(`${task.title}\n${task.description}`);
-    return words.every(word => text.includes(word));
+    return words.every((word) => text.includes(word));
   });
 }
 
@@ -20,8 +22,5 @@ export function searchTasks(tasks, keyword) {
  * 未指定（undefined・null・空文字）の条件は絞り込みに使わない。
  */
 export function filterTasks(tasks, { status, assigneeId } = {}) {
-  return tasks.filter(task =>
-    (!status || task.status === status) &&
-    (!assigneeId || task.assigneeId === assigneeId)
-  );
+  return tasks.filter((task) => (!status || task.status === status) && (!assigneeId || task.assigneeId === assigneeId));
 }
