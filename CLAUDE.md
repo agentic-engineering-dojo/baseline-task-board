@@ -38,9 +38,10 @@ node --test test/data.test.mjs              # 1ファイルだけ実行
 node --test --test-name-pattern="AC1"       # テスト名で絞って実行
 npm run format        # Prettier で全ファイルを整形
 npm run format:check  # 整形漏れの確認のみ
+npm run lint          # ESLint で全ファイルをチェック
 ```
 
-フォーマッターは Prettier（設定は `.prettierrc.json`: 行幅120・末尾カンマなし。Markdown は `.prettierignore` で対象外）。VS Code では保存時に、Claude Code では `.claude/settings.json` の PostToolUse フック（`.claude/hooks/format.mjs`）で編集したファイルが自動で整形される。ウォッチモード、バンドラー、リンターはなし。テストは Node 標準の `node:test` と `node:assert/strict` で `test/*.test.mjs` に書く（依存パッケージは追加しない）。`test/` 以下の `.mjs` はすべてテストとして実行されるので、補助ファイルは置かない。変更後は Ctrl+C でサーバーを止め、もう一度 `npm start` を実行する。`tsc` は `noEmitOnError` が有効なので、型エラーがあると `dist/app.js` は更新されず、ブラウザには古いコードが表示されたままになる。
+フォーマッターは Prettier（設定は `.prettierrc.json`: 行幅120・末尾カンマなし。Markdown は `.prettierignore` で対象外）。VS Code では保存時に、Claude Code では `.claude/settings.json` の PostToolUse フック（`.claude/hooks/format.mjs`）で編集したファイルが自動で整形される。リンターは ESLint（設定は `eslint.config.mjs`: JS/TypeScript の推奨ルール、`src/` には React Hooks のルール）。変更後は `npm test`・`npm run build` に加えて `npm run lint` も成功させる。ウォッチモード、バンドラーはなし。テストは Node 標準の `node:test` と `node:assert/strict` で `test/*.test.mjs` に書く（依存パッケージは追加しない）。`test/` 以下の `.mjs` はすべてテストとして実行されるので、補助ファイルは置かない。変更後は Ctrl+C でサーバーを止め、もう一度 `npm start` を実行する。`tsc` は `noEmitOnError` が有効なので、型エラーがあると `dist/app.js` は更新されず、ブラウザには古いコードが表示されたままになる。
 
 ## 構成
 
