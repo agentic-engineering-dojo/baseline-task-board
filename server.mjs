@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { tasks, users } from "./data.mjs";
+import { searchTasks } from "./task-query.mjs";
 
 const staticFiles = new Map([
   ["/", ["./index.html", "text/html; charset=utf-8"]],
@@ -35,7 +36,7 @@ const server = createServer(async (request, response) => {
     return json(response, 200, { currentUser: user, users });
   }
   if (request.method === "GET" && url.pathname === "/api/tasks") {
-    return json(response, 200, { tasks });
+    return json(response, 200, { tasks: searchTasks(tasks, url.searchParams.get("q")) });
   }
   const file = request.method === "GET" && staticFiles.get(url.pathname);
   if (!file) return json(response, 404, { message: "ページが見つかりません。" });

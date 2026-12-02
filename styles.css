@@ -21,3 +21,8 @@ th { background: #eef4f6; font-size: .85rem; }
 .status[data-status="進行中"] { color: #684814; background: #fcf0d7; }
 .status[data-status="完了"] { color: #205b4a; background: #e0f3e9; }
 .error { color: #8b2328; }
+.search { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; font-size: .9rem; color: #40545f; }
+.search input { flex: 1; min-width: 200px; font: inherit; color: #182936; border: 1px solid #b8c8cf; border-radius: 6px; padding: 7px 10px; background: white; }
+.search button { font: inherit; border: 0; border-radius: 6px; padding: 8px 16px; color: white; background: #27695f; cursor: pointer; }
+.search button:disabled { opacity: .6; cursor: default; }
+.empty { margin: 0; padding: 24px 20px; border-top: 1px solid #e3eaef; color: #50646f; }
