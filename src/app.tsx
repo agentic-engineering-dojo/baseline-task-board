@@ -123,13 +123,199 @@ function fetchTasks(conditions: Conditions): Promise<TaskList> {
   return getJson(`/api/tasks${toQuery(conditions)}`, isTaskList);
 }
 
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+// 表示中の範囲（例: 24件中 11〜20件）
+function formatRange(list: TaskList): string {
+  if (list.total === 0) return "0件";
+  const first = (list.page - 1) * list.perPage + 1;
+  const last = first + list.tasks.length - 1;
+  return `${String(list.total)}件中 ${String(first)}〜${String(last)}件`;
+}
+
+const noUsers: User[] = [];
+
+interface UserSelectProps {
+  session: Session;
+  disabled: boolean;
+  onChange: (userId: string) => void;
+}
+
+function UserSelect({ session, disabled, onChange }: UserSelectProps) {
+  return (
+    <label className="user-select">
+      デモ利用者
+      <select
+        value={session.currentUser.id}
+        disabled={disabled}
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+      >
+        {session.users.map((user) => (
+          <option value={user.id} key={user.id}>
+            {user.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+interface SearchFormProps {
+  keywordInput: string;
+  status: Status | "";
+  assigneeId: string;
+  users: User[];
+  disabled: boolean;
+  onKeywordInputChange: (value: string) => void;
+  onSearch: () => void;
+  onStatusChange: (status: Status | "") => void;
+  onAssigneeChange: (assigneeId: string) => void;
+}
+
+function SearchForm(props: SearchFormProps) {
+  return (
+    <form
+      className="search"
+      role="search"
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSearch();
+      }}
+    >
+      <label htmlFor="keyword">キーワード</label>
+      <input
+        id="keyword"
+        type="search"
+        value={props.keywordInput}
+        placeholder="タイトル・説明文を検索"
+        onChange={(event) => {
+          props.onKeywordInputChange(event.target.value);
+        }}
+      />
+      <button type="submit" disabled={props.disabled}>
+        検索
+      </button>
+      <label htmlFor="status">ステータス</label>
+      <select
+        id="status"
+        value={props.status}
+        disabled={props.disabled}
+        onChange={(event) => {
+          props.onStatusChange(toStatus(event.target.value) ?? "");
+        }}
+      >
+        <option value="">すべて</option>
+        {statuses.map((status) => (
+          <option value={status} key={status}>
+            {status}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="assignee">担当者</label>
+      <select
+        id="assignee"
+        value={props.assigneeId}
+        disabled={props.disabled}
+        onChange={(event) => {
+          props.onAssigneeChange(event.target.value);
+        }}
+      >
+        <option value="">すべて</option>
+        {props.users.map((user) => (
+          <option value={user.id} key={user.id}>
+            {user.name}
+          </option>
+        ))}
+      </select>
+    </form>
+  );
+}
+
+interface TaskTableProps {
+  tasks: Task[];
+  users: User[];
+}
+
+function TaskTable({ tasks, users }: TaskTableProps) {
+  const userNames = React.useMemo(() => new Map(users.map((user) => [user.id, user.name])), [users]);
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">ID</th>
+            <th scope="col">タスク</th>
+            <th scope="col">ステータス</th>
+            <th scope="col">担当者</th>
+          </tr>
+        </thead>
+        <tbody>
+          {tasks.map((task) => (
+            <tr key={task.id}>
+              <td className="task-id">{task.id}</td>
+              <td>
+                <strong>{task.title}</strong>
+                <div className="description">{task.description}</div>
+              </td>
+              <td>
+                <span className="status" data-status={task.status}>
+                  {task.status}
+                </span>
+              </td>
+              <td>{userNames.get(task.assigneeId) ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface PaginationProps {
+  page: number;
+  totalPages: number;
+  disabled: boolean;
+  onMove: (page: number) => void;
+}
+
+function Pagination({ page, totalPages, disabled, onMove }: PaginationProps) {
+  return (
+    <nav className="pagination" aria-label="ページ送り">
+      <button
+        type="button"
+        disabled={disabled || page <= 1}
+        onClick={() => {
+          onMove(page - 1);
+        }}
+      >
+        前へ
+      </button>
+      <span>{`${String(page)} / ${String(totalPages)} ページ`}</span>
+      <button
+        type="button"
+        disabled={disabled || page >= totalPages}
+        onClick={() => {
+          onMove(page + 1);
+        }}
+      >
+        次へ
+      </button>
+    </nav>
+  );
+}
+
 function App() {
   const [session, setSession] = React.useState<Session>();
   const [list, setList] = React.useState<TaskList>(emptyList);
   const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState(true);
   const [keywordInput, setKeywordInput] = React.useState("");
-  // keyword は最後に検索を実行したキーワード。入力しただけの語は含まない
+  // keyword は最後に検索を実行したキーワード。入力しただけの語は含まない。
+  // page は show() で常に list.page とそろえる（ページ送りの表示は list、次の検索の条件は conditions を使う）
   const [conditions, setConditions] = React.useState<Conditions>(noConditions);
 
   // 一覧の結果を表示し、条件と URL をサーバーが実際に返したページに合わせる（範囲外のページは補正される）
@@ -151,53 +337,42 @@ function App() {
         show(initial, result);
       })
       .catch((error: unknown) => {
-        setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
+        setError(errorMessage(error, "データを読み込めませんでした。"));
       })
       .finally(() => {
         setPending(false);
       });
   }, []);
 
-  async function switchUser(userId: string) {
+  // 読み込み中の表示とエラー表示を伴ってサーバーとのやり取りを行う
+  async function run(action: () => Promise<void>, fallback: string) {
     setError("");
     setPending(true);
     try {
+      await action();
+    } catch (error) {
+      setError(errorMessage(error, fallback));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function switchUser(userId: string) {
+    void run(async () => {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
       const result = await fetchTasks(conditions);
       setSession(next);
       show(conditions, result);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "切り替えに失敗しました。");
-    } finally {
-      setPending(false);
-    }
+    }, "切り替えに失敗しました。");
   }
 
-  async function applyConditions(next: Conditions) {
-    setError("");
-    setPending(true);
-    try {
+  function applyConditions(next: Conditions) {
+    void run(async () => {
       show(next, await fetchTasks(next));
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "検索に失敗しました。");
-    } finally {
-      setPending(false);
-    }
+    }, "検索に失敗しました。");
   }
 
-  function search(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    void applyConditions({ ...conditions, keyword: keywordInput.trim(), page: 1 });
-  }
-
-  function goToPage(page: number) {
-    void applyConditions({ ...conditions, page });
-  }
-
-  // 表示中の範囲（例: 24件中 11〜20件）
-  const first = (list.page - 1) * list.perPage + 1;
-  const last = first + list.tasks.length - 1;
-  const countLabel = list.total === 0 ? "0件" : `${String(list.total)}件中 ${String(first)}〜${String(last)}件`;
+  const users = session?.users ?? noUsers;
 
   return (
     <div className="container">
@@ -206,130 +381,46 @@ function App() {
           <p className="eyebrow">チームの作業一覧</p>
           <h1>タスク管理</h1>
         </div>
-        {session && (
-          <label className="user-select">
-            デモ利用者
-            <select
-              value={session.currentUser.id}
-              disabled={pending}
-              onChange={(event) => void switchUser(event.target.value)}
-            >
-              {session.users.map((user) => (
-                <option value={user.id} key={user.id}>
-                  {user.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
+        {session && <UserSelect session={session} disabled={pending} onChange={switchUser} />}
       </header>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      <form className="search" role="search" onSubmit={search}>
-        <label htmlFor="keyword">キーワード</label>
-        <input
-          id="keyword"
-          type="search"
-          value={keywordInput}
-          placeholder="タイトル・説明文を検索"
-          onChange={(event) => {
-            setKeywordInput(event.target.value);
-          }}
-        />
-        <button type="submit" disabled={pending}>
-          検索
-        </button>
-        <label htmlFor="status">ステータス</label>
-        <select
-          id="status"
-          value={conditions.status}
-          disabled={pending}
-          onChange={(event) =>
-            void applyConditions({ ...conditions, status: toStatus(event.target.value) ?? "", page: 1 })
-          }
-        >
-          <option value="">すべて</option>
-          {statuses.map((status) => (
-            <option value={status} key={status}>
-              {status}
-            </option>
-          ))}
-        </select>
-        <label htmlFor="assignee">担当者</label>
-        <select
-          id="assignee"
-          value={conditions.assigneeId}
-          disabled={pending}
-          onChange={(event) => void applyConditions({ ...conditions, assigneeId: event.target.value, page: 1 })}
-        >
-          <option value="">すべて</option>
-          {session?.users.map((user) => (
-            <option value={user.id} key={user.id}>
-              {user.name}
-            </option>
-          ))}
-        </select>
-      </form>
+      <SearchForm
+        keywordInput={keywordInput}
+        status={conditions.status}
+        assigneeId={conditions.assigneeId}
+        users={users}
+        disabled={pending}
+        onKeywordInputChange={setKeywordInput}
+        onSearch={() => {
+          applyConditions({ ...conditions, keyword: keywordInput.trim(), page: 1 });
+        }}
+        onStatusChange={(status) => {
+          applyConditions({ ...conditions, status, page: 1 });
+        }}
+        onAssigneeChange={(assigneeId) => {
+          applyConditions({ ...conditions, assigneeId, page: 1 });
+        }}
+      />
       <section aria-label="タスク一覧" aria-busy={pending}>
         <div className="list-header">
           <h2>タスク一覧</h2>
-          <span>{pending ? "読み込み中…" : countLabel}</span>
+          <span>{pending ? "読み込み中…" : formatRange(list)}</span>
         </div>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">ID</th>
-                <th scope="col">タスク</th>
-                <th scope="col">ステータス</th>
-                <th scope="col">担当者</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.tasks.map((task) => (
-                <tr key={task.id}>
-                  <td className="task-id">{task.id}</td>
-                  <td>
-                    <strong>{task.title}</strong>
-                    <div className="description">{task.description}</div>
-                  </td>
-                  <td>
-                    <span className="status" data-status={task.status}>
-                      {task.status}
-                    </span>
-                  </td>
-                  <td>{session?.users.find((user) => user.id === task.assigneeId)?.name ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TaskTable tasks={list.tasks} users={users} />
         {!pending && list.total === 0 && <p className="empty">該当するタスクはありません。</p>}
         {list.total > 0 && (
-          <nav className="pagination" aria-label="ページ送り">
-            <button
-              type="button"
-              disabled={pending || list.page <= 1}
-              onClick={() => {
-                goToPage(list.page - 1);
-              }}
-            >
-              前へ
-            </button>
-            <span>{`${String(list.page)} / ${String(list.totalPages)} ページ`}</span>
-            <button
-              type="button"
-              disabled={pending || list.page >= list.totalPages}
-              onClick={() => {
-                goToPage(list.page + 1);
-              }}
-            >
-              次へ
-            </button>
-          </nav>
+          <Pagination
+            page={list.page}
+            totalPages={list.totalPages}
+            disabled={pending}
+            onMove={(page) => {
+              applyConditions({ ...conditions, page });
+            }}
+          />
         )}
       </section>
     </div>
