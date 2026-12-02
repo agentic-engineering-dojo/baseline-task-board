@@ -6,8 +6,10 @@
     "lib": ["ES2022", "DOM"],
     "jsx": "react",
     "allowUmdGlobalAccess": true,
+    "types": ["react", "react-dom"],
     "strict": true,
     "noEmitOnError": true,
+    "rootDir": "src",
     "outDir": "dist"
   },
   "include": ["src"]
