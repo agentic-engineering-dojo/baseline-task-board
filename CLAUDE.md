@@ -41,7 +41,19 @@ npm run format:check  # 整形漏れの確認のみ
 npm run lint          # ESLint で全ファイルをチェック
 ```
 
-フォーマッターは Prettier（設定は `.prettierrc.json`: 行幅120・末尾カンマなし。Markdown は `.prettierignore` で対象外）。VS Code では保存時に、Claude Code では `.claude/settings.json` の PostToolUse フック（`.claude/hooks/format.mjs`）で編集したファイルが自動で整形される。リンターは ESLint（設定は `eslint.config.mjs`: JS/TypeScript の推奨ルール、`src/` には React Hooks のルール）。変更後は `npm test`・`npm run build` に加えて `npm run lint` も成功させる。ウォッチモード、バンドラーはなし。テストは Node 標準の `node:test` と `node:assert/strict` で `test/*.test.mjs` に書く（依存パッケージは追加しない）。`test/` 以下の `.mjs` はすべてテストとして実行されるので、補助ファイルは置かない。変更後は Ctrl+C でサーバーを止め、もう一度 `npm start` を実行する。`tsc` は `noEmitOnError` が有効なので、型エラーがあると `dist/app.js` は更新されず、ブラウザには古いコードが表示されたままになる。
+フォーマッターは Prettier（設定は `.prettierrc.json`: 行幅120・末尾カンマなし。Markdown は `.prettierignore` で対象外）。VS Code では保存時に、Claude Code では `.claude/settings.json` の PostToolUse フック（`.claude/hooks/format.mjs`）で編集したファイルが自動で整形される。リンターは ESLint（設定は `eslint.config.mjs`: JS/TypeScript の推奨ルール、`src/` には React Hooks のルールと typescript-eslint の `strictTypeChecked`・`stylisticTypeChecked`）。変更後は `npm test`・`npm run build` に加えて `npm run lint` も成功させる。ルールを `eslint-disable` や設定の変更で無効にしない。
+
+### TypeScript の書き方（`src/`）
+
+`tsconfig.json` は `strict` に加えて `noUncheckedIndexedAccess`・`exactOptionalPropertyTypes`・`noUnusedLocals` などを有効にしている。lint と型チェックで強制されるおもなルール:
+
+- **エラーは `unknown` で受ける**: `catch (error)` も `.catch((error: unknown) => …)` も、`error instanceof Error ? error.message : "（日本語の既定メッセージ）"` で判定する。`(error: Error)` と型を決めつけない（Error 以外で reject されると `message` が `undefined` になる）。
+- **型アサーション（`as`）は使わない**（`as const` は可。ESLint の `consistent-type-assertions` で禁止）。サーバーの応答など外から来た値は `unknown` で受け、`isSession` のような型ガード（`value is T` を返す関数）で形を確かめてから使う。`getJson(path, isSession)` のように型ガードを渡す。文字列を合併型に絞るときは `toStatus` のように候補から探す関数を使う。非 null アサーション（`!`）も使わない。
+- **型定義が実行時と合わないとき**は `as` ではなく `.d.ts` で型を補う（例: `src/react-dom-umd.d.ts` は UMD 版の `ReactDOM.createRoot` の型を追加している。`.d.ts` は出力されないので `staticFiles` と `index.html` への追加は不要）。
+- **オブジェクトの型は `interface`** で定義する。`type` はユニオンや `Task["status"]` のような派生型に使う。
+- **void を返すアロー関数は `{}` で囲む**: `() => { setPending(false); }`。Promise を返す関数をイベントハンドラーで呼ぶときは `void` を付ける。
+- **テンプレート文字列に入れる数値などは `String(…)` で明示的に変換する**。
+- **配列の添字アクセスは `undefined` になりうる**ものとして扱い、確認してから使う。ウォッチモード、バンドラーはなし。テストは Node 標準の `node:test` と `node:assert/strict` で `test/*.test.mjs` に書く（依存パッケージは追加しない）。`test/` 以下の `.mjs` はすべてテストとして実行されるので、補助ファイルは置かない。変更後は Ctrl+C でサーバーを止め、もう一度 `npm start` を実行する。`tsc` は `noEmitOnError` が有効なので、型エラーがあると `dist/app.js` は更新されず、ブラウザには古いコードが表示されたままになる。
 
 ## 構成
 
