@@ -90,14 +90,37 @@ interface Conditions {
 }
 const noConditions: Conditions = { keyword: "", status: "", assigneeId: "", page: 1 };
 
-function fetchTasks({ keyword, status, assigneeId, page }: Conditions): Promise<TaskList> {
+// 条件をクエリ文字列（先頭の ? 付き。条件がなければ空文字）にする。API と画面の URL で同じ形を使う
+function toQuery({ keyword, status, assigneeId, page }: Conditions): string {
   const params = new URLSearchParams();
   if (keyword) params.set("q", keyword);
   if (status) params.set("status", status);
   if (assigneeId) params.set("assignee", assigneeId);
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
-  return getJson(`/api/tasks${query ? `?${query}` : ""}`, isTaskList);
+  return query ? `?${query}` : "";
+}
+
+// 画面の URL のクエリから条件を読む。存在しないステータス・担当者は「指定なし」、不正なページは1ページ目にする
+function conditionsFromQuery(search: string, users: User[]): Conditions {
+  const params = new URLSearchParams(search);
+  const assigneeId = params.get("assignee") ?? "";
+  const page = params.get("page") ?? "";
+  return {
+    keyword: (params.get("q") ?? "").trim(),
+    status: toStatus(params.get("status")) ?? "",
+    assigneeId: users.some((user) => user.id === assigneeId) ? assigneeId : "",
+    page: /^\d+$/.test(page) ? Math.max(Number(page), 1) : 1
+  };
+}
+
+// 画面の URL を条件に合わせる。履歴は増やさない
+function replaceUrl(conditions: Conditions) {
+  history.replaceState(null, "", `${location.pathname}${toQuery(conditions)}`);
+}
+
+function fetchTasks(conditions: Conditions): Promise<TaskList> {
+  return getJson(`/api/tasks${toQuery(conditions)}`, isTaskList);
 }
 
 function App() {
@@ -109,11 +132,23 @@ function App() {
   // keyword は最後に検索を実行したキーワード。入力しただけの語は含まない
   const [conditions, setConditions] = React.useState<Conditions>(noConditions);
 
+  // 一覧の結果を表示し、条件と URL をサーバーが実際に返したページに合わせる（範囲外のページは補正される）
+  function show(next: Conditions, result: TaskList) {
+    const shown = { ...next, page: result.page };
+    setConditions(shown);
+    setList(result);
+    replaceUrl(shown);
+  }
+
   React.useEffect(() => {
-    Promise.all([getJson("/api/session", isSession), fetchTasks(noConditions)])
-      .then(([session, result]) => {
+    // 担当者 ID が正しいかを利用者一覧で確かめてから、URL の条件で一覧を読み込む
+    getJson("/api/session", isSession)
+      .then(async (session) => {
+        const initial = conditionsFromQuery(location.search, session.users);
+        const result = await fetchTasks(initial);
         setSession(session);
-        setList(result);
+        setKeywordInput(initial.keyword);
+        show(initial, result);
       })
       .catch((error: unknown) => {
         setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
@@ -130,9 +165,7 @@ function App() {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
       const result = await fetchTasks(conditions);
       setSession(next);
-      // サーバーが範囲外のページを補正することがあるので、実際に表示したページに合わせる
-      setConditions({ ...conditions, page: result.page });
-      setList(result);
+      show(conditions, result);
     } catch (error) {
       setError(error instanceof Error ? error.message : "切り替えに失敗しました。");
     } finally {
@@ -144,9 +177,7 @@ function App() {
     setError("");
     setPending(true);
     try {
-      const result = await fetchTasks(next);
-      setConditions({ ...next, page: result.page });
-      setList(result);
+      show(next, await fetchTasks(next));
     } catch (error) {
       setError(error instanceof Error ? error.message : "検索に失敗しました。");
     } finally {
