@@ -24,3 +24,19 @@ export function searchTasks(tasks, keyword) {
 export function filterTasks(tasks, { status, assigneeId } = {}) {
   return tasks.filter((task) => (!status || task.status === status) && (!assigneeId || task.assigneeId === assigneeId));
 }
+
+export const PER_PAGE = 10;
+
+/**
+ * 一覧をページに分け、指定したページの分を返す。
+ * page は URL の値（文字列）を想定。1以上の整数でなければ1ページ目、最後のページより大きければ最後のページにする。
+ * 0件でも totalPages は 1 とする。
+ */
+export function paginateTasks(tasks, page, perPage = PER_PAGE) {
+  const total = tasks.length;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const requested = /^\d+$/.test(String(page ?? "")) ? Number(page) : 1;
+  const current = Math.min(Math.max(requested, 1), totalPages);
+  const start = (current - 1) * perPage;
+  return { tasks: tasks.slice(start, start + perPage), total, page: current, perPage, totalPages };
+}

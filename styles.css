@@ -150,3 +150,26 @@ th {
   border-top: 1px solid #e3eaef;
   color: #50646f;
 }
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border-top: 1px solid #e3eaef;
+  font-size: 0.9rem;
+  color: #40545f;
+}
+.pagination button {
+  font: inherit;
+  border: 1px solid #b8c8cf;
+  border-radius: 6px;
+  padding: 6px 14px;
+  color: #182936;
+  background: white;
+  cursor: pointer;
+}
+.pagination button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

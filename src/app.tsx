@@ -51,12 +51,26 @@ function isTask(value: unknown): value is Task {
   );
 }
 
+// GET /api/tasks の応答。tasks は page ページ目の分だけで、total は条件に合う全件数
 interface TaskList {
   tasks: Task[];
+  total: number;
+  page: number;
+  perPage: number;
+  totalPages: number;
 }
+const emptyList: TaskList = { tasks: [], total: 0, page: 1, perPage: 10, totalPages: 1 };
 
 function isTaskList(value: unknown): value is TaskList {
-  return isRecord(value) && Array.isArray(value["tasks"]) && value["tasks"].every(isTask);
+  return (
+    isRecord(value) &&
+    Array.isArray(value["tasks"]) &&
+    value["tasks"].every(isTask) &&
+    typeof value["total"] === "number" &&
+    typeof value["page"] === "number" &&
+    typeof value["perPage"] === "number" &&
+    typeof value["totalPages"] === "number"
+  );
 }
 
 async function getJson<T>(path: string, isExpected: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
@@ -67,26 +81,28 @@ async function getJson<T>(path: string, isExpected: (value: unknown) => value is
   return data;
 }
 
-// 一覧に適用中の条件。空文字は「指定なし」
+// 一覧に適用中の条件と表示中のページ。空文字は「指定なし」
 interface Conditions {
   keyword: string;
   status: Status | "";
   assigneeId: string;
+  page: number;
 }
-const noConditions: Conditions = { keyword: "", status: "", assigneeId: "" };
+const noConditions: Conditions = { keyword: "", status: "", assigneeId: "", page: 1 };
 
-function fetchTasks({ keyword, status, assigneeId }: Conditions): Promise<TaskList> {
+function fetchTasks({ keyword, status, assigneeId, page }: Conditions): Promise<TaskList> {
   const params = new URLSearchParams();
   if (keyword) params.set("q", keyword);
   if (status) params.set("status", status);
   if (assigneeId) params.set("assignee", assigneeId);
+  if (page > 1) params.set("page", String(page));
   const query = params.toString();
   return getJson(`/api/tasks${query ? `?${query}` : ""}`, isTaskList);
 }
 
 function App() {
   const [session, setSession] = React.useState<Session>();
-  const [tasks, setTasks] = React.useState<Task[]>([]);
+  const [list, setList] = React.useState<TaskList>(emptyList);
   const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState(true);
   const [keywordInput, setKeywordInput] = React.useState("");
@@ -97,7 +113,7 @@ function App() {
     Promise.all([getJson("/api/session", isSession), fetchTasks(noConditions)])
       .then(([session, result]) => {
         setSession(session);
-        setTasks(result.tasks);
+        setList(result);
       })
       .catch((error: unknown) => {
         setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
@@ -114,7 +130,9 @@ function App() {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
       const result = await fetchTasks(conditions);
       setSession(next);
-      setTasks(result.tasks);
+      // サーバーが範囲外のページを補正することがあるので、実際に表示したページに合わせる
+      setConditions({ ...conditions, page: result.page });
+      setList(result);
     } catch (error) {
       setError(error instanceof Error ? error.message : "切り替えに失敗しました。");
     } finally {
@@ -127,8 +145,8 @@ function App() {
     setPending(true);
     try {
       const result = await fetchTasks(next);
-      setConditions(next);
-      setTasks(result.tasks);
+      setConditions({ ...next, page: result.page });
+      setList(result);
     } catch (error) {
       setError(error instanceof Error ? error.message : "検索に失敗しました。");
     } finally {
@@ -138,8 +156,17 @@ function App() {
 
   function search(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void applyConditions({ ...conditions, keyword: keywordInput.trim() });
+    void applyConditions({ ...conditions, keyword: keywordInput.trim(), page: 1 });
   }
+
+  function goToPage(page: number) {
+    void applyConditions({ ...conditions, page });
+  }
+
+  // 表示中の範囲（例: 24件中 11〜20件）
+  const first = (list.page - 1) * list.perPage + 1;
+  const last = first + list.tasks.length - 1;
+  const countLabel = list.total === 0 ? "0件" : `${String(list.total)}件中 ${String(first)}〜${String(last)}件`;
 
   return (
     <div className="container">
@@ -189,7 +216,9 @@ function App() {
           id="status"
           value={conditions.status}
           disabled={pending}
-          onChange={(event) => void applyConditions({ ...conditions, status: toStatus(event.target.value) ?? "" })}
+          onChange={(event) =>
+            void applyConditions({ ...conditions, status: toStatus(event.target.value) ?? "", page: 1 })
+          }
         >
           <option value="">すべて</option>
           {statuses.map((status) => (
@@ -203,7 +232,7 @@ function App() {
           id="assignee"
           value={conditions.assigneeId}
           disabled={pending}
-          onChange={(event) => void applyConditions({ ...conditions, assigneeId: event.target.value })}
+          onChange={(event) => void applyConditions({ ...conditions, assigneeId: event.target.value, page: 1 })}
         >
           <option value="">すべて</option>
           {session?.users.map((user) => (
@@ -216,7 +245,7 @@ function App() {
       <section aria-label="タスク一覧" aria-busy={pending}>
         <div className="list-header">
           <h2>タスク一覧</h2>
-          <span>{pending ? "読み込み中…" : `${String(tasks.length)}件`}</span>
+          <span>{pending ? "読み込み中…" : countLabel}</span>
         </div>
         <div className="table-scroll">
           <table>
@@ -229,7 +258,7 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {tasks.map((task) => (
+              {list.tasks.map((task) => (
                 <tr key={task.id}>
                   <td className="task-id">{task.id}</td>
                   <td>
@@ -247,7 +276,30 @@ function App() {
             </tbody>
           </table>
         </div>
-        {!pending && tasks.length === 0 && <p className="empty">該当するタスクはありません。</p>}
+        {!pending && list.total === 0 && <p className="empty">該当するタスクはありません。</p>}
+        {list.total > 0 && (
+          <nav className="pagination" aria-label="ページ送り">
+            <button
+              type="button"
+              disabled={pending || list.page <= 1}
+              onClick={() => {
+                goToPage(list.page - 1);
+              }}
+            >
+              前へ
+            </button>
+            <span>{`${String(list.page)} / ${String(list.totalPages)} ページ`}</span>
+            <button
+              type="button"
+              disabled={pending || list.page >= list.totalPages}
+              onClick={() => {
+                goToPage(list.page + 1);
+              }}
+            >
+              次へ
+            </button>
+          </nav>
+        )}
       </section>
     </div>
   );
