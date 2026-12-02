@@ -59,11 +59,11 @@ npm run lint          # ESLint で全ファイルをチェック
 ## 構成
 
 - **`server.mjs`** — 127.0.0.1 で待ち受ける `node:http` のサーバー。決められた静的ファイル（`staticFiles` の Map）と、次の3つの API を提供。
-  - `GET /api/session` → `{ currentUser, users }`
+  - `GET /api/session` → `{ currentUser, users }`（利用者は `{ id, name, role }`）
   - `POST /api/session?user=<id>` → HttpOnly の `demo-user` Cookie を設定
-  - `GET /api/tasks` → `{ tasks }`（現在は絞り込まず**全件**を返す）
+  - `GET /api/tasks?q=&status=&assignee=&page=` → `{ tasks, total, page, perPage, totalPages }`。現在の利用者が閲覧できるタスクだけを対象に、`task-query.mjs` の `queryTasks` で検索・絞り込み・ページ分けする
   - `currentUser(request)` は `demo-user` Cookie から利用者を決め、該当がなければ `users[0]` を使う。新しいルートや静的ファイルはここに明示的に追加する。それ以外のパスは JSON の 404 を返す。
-- **`data.mjs`** — メモリ上の架空データ。タスクは決まった規則で生成され、`status`・`assigneeId`・`viewerIds` はインデックスに応じて順番に割り当てられる。`viewerIds` が課題5の閲覧権限リスト。クライアントは `/api/tasks` が返したものをすべて受け取るので、アクセス制御はサーバー側で行う。
+- **`data.mjs`** — メモリ上の架空データ。タスクは決まった規則で生成され、`status`・`assigneeId`・`viewerIds` はインデックスに応じて順番に割り当てられる。`viewerIds` が閲覧リストで、利用者の `role` が `admin` ならすべて、`member` なら `viewerIds` に含まれるタスクだけを閲覧できる（判定は `task-query.mjs` の `visibleTasks`）。クライアントは `/api/tasks` が返したものをすべて受け取るので、アクセス制御はサーバー側で行う。
 - **`src/app.tsx`** — クライアントのすべて（`App` コンポーネント1つ）。`tsc` で `dist/app.js` にコンパイルされる。
 - **`index.html`** — `node_modules` 内の React/ReactDOM の **UMD 開発版**（`/vendor/*.js` として配信）を読み込んだあと、`/app.js` を通常の（モジュールではない）スクリプトとして読み込む。
 

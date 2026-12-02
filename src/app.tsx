@@ -1,6 +1,7 @@
 interface User {
   id: string;
   name: string;
+  role: Role;
 }
 interface Session {
   currentUser: User;
@@ -13,6 +14,14 @@ interface Task {
   status: "未着手" | "進行中" | "完了";
   assigneeId: string;
   viewerIds: string[];
+}
+
+type Role = "admin" | "member";
+const roleNames: Record<Role, string> = { admin: "管理者", member: "メンバー" };
+
+// 文字列などをロールに変換する。該当しなければ undefined
+function toRole(value: unknown): Role | undefined {
+  return value === "admin" || value === "member" ? value : undefined;
 }
 
 type Status = Task["status"];
@@ -29,7 +38,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isUser(value: unknown): value is User {
-  return isRecord(value) && typeof value["id"] === "string" && typeof value["name"] === "string";
+  return (
+    isRecord(value) &&
+    typeof value["id"] === "string" &&
+    typeof value["name"] === "string" &&
+    toRole(value["role"]) !== undefined
+  );
 }
 
 function isSession(value: unknown): value is Session {
@@ -156,7 +170,7 @@ function UserSelect({ session, disabled, onChange }: UserSelectProps) {
       >
         {session.users.map((user) => (
           <option value={user.id} key={user.id}>
-            {user.name}
+            {`${user.name}（${roleNames[user.role]}）`}
           </option>
         ))}
       </select>

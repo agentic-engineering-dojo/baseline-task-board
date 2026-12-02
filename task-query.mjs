@@ -40,3 +40,24 @@ export function paginateTasks(tasks, page, perPage = PER_PAGE) {
   const start = (current - 1) * perPage;
   return { tasks: tasks.slice(start, start + perPage), total, page: current, perPage, totalPages };
 }
+
+/**
+ * 利用者（viewer）のロールで閲覧できるタスクだけを返す。
+ * admin はすべて、member は viewerIds に自分の ID を含むものだけ。
+ * 利用者が不明、またはそれ以外のロールなら何も返さない。
+ */
+export function visibleTasks(tasks, viewer) {
+  if (viewer?.role === "admin") return tasks;
+  if (viewer?.role === "member") return tasks.filter((task) => task.viewerIds.includes(viewer.id));
+  return [];
+}
+
+/**
+ * GET /api/tasks の一覧を作る。閲覧権限で絞り込んでから、キーワード検索・ステータスと担当者の絞り込み・ページ分けを行う。
+ * 閲覧できないタスクは件数にも含まれない。
+ */
+export function queryTasks(tasks, { viewer, keyword, status, assigneeId, page } = {}) {
+  const visible = visibleTasks(tasks, viewer);
+  const filtered = filterTasks(searchTasks(visible, keyword), { status, assigneeId });
+  return paginateTasks(filtered, page);
+}

@@ -14,3 +14,14 @@ test("架空データ: 担当者と閲覧者は実在するデモ利用者", () 
     for (const viewerId of task.viewerIds) assert.ok(userIds.has(viewerId), task.id);
   }
 });
+
+test("AC1: デモ利用者のロールは秋山が管理者、蓮見と前田がメンバー", () => {
+  assert.deepEqual(
+    users.map(({ id, role }) => [id, role]),
+    [
+      ["aki", "admin"],
+      ["ren", "member"],
+      ["mai", "member"]
+    ]
+  );
+});

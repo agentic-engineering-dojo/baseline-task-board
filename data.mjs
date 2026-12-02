@@ -1,7 +1,8 @@
+// role は閲覧権限のロール。admin（管理者）はすべてのタスク、member（メンバー）は viewerIds に含まれるタスクだけを閲覧できる
 export const users = [
-  { id: "aki", name: "秋山" },
-  { id: "ren", name: "蓮見" },
-  { id: "mai", name: "前田" }
+  { id: "aki", name: "秋山", role: "admin" },
+  { id: "ren", name: "蓮見", role: "member" },
+  { id: "mai", name: "前田", role: "member" }
 ];
 
 const entries = [
