@@ -3,6 +3,7 @@
 React 18 + TypeScript のクライアントと、依存パッケージのない Node.js HTTP サーバーで作った学習用（ベースライン計測用）のタスク管理アプリ。架空のタスク24件と、切り替え可能なデモ利用者3人入り。実際の認証はなし。画面の文言とサーバーのエラーメッセージはすべて日本語なので、新しく追加する文言も日本語にする。
 
 README に記載された、このリポジトリの課題（120分）:
+
 1. タスクのキーワード検索
 2. ステータスと担当者による絞り込み
 3. ページネーション
@@ -35,9 +36,11 @@ PORT=4000 npm start  # 別のポートで起動
 npm test      # node:test で test/ 以下を全件実行
 node --test test/data.test.mjs              # 1ファイルだけ実行
 node --test --test-name-pattern="AC1"       # テスト名で絞って実行
+npm run format        # Prettier で全ファイルを整形
+npm run format:check  # 整形漏れの確認のみ
 ```
 
-ウォッチモード、バンドラー、リンターはなし。テストは Node 標準の `node:test` と `node:assert/strict` で `test/*.test.mjs` に書く（依存パッケージは追加しない）。`test/` 以下の `.mjs` はすべてテストとして実行されるので、補助ファイルは置かない。変更後は Ctrl+C でサーバーを止め、もう一度 `npm start` を実行する。`tsc` は `noEmitOnError` が有効なので、型エラーがあると `dist/app.js` は更新されず、ブラウザには古いコードが表示されたままになる。
+フォーマッターは Prettier（設定は `.prettierrc.json`: 行幅120・末尾カンマなし。Markdown は `.prettierignore` で対象外）。VS Code では保存時に、Claude Code では `.claude/settings.json` の PostToolUse フック（`.claude/hooks/format.mjs`）で編集したファイルが自動で整形される。ウォッチモード、バンドラー、リンターはなし。テストは Node 標準の `node:test` と `node:assert/strict` で `test/*.test.mjs` に書く（依存パッケージは追加しない）。`test/` 以下の `.mjs` はすべてテストとして実行されるので、補助ファイルは置かない。変更後は Ctrl+C でサーバーを止め、もう一度 `npm start` を実行する。`tsc` は `noEmitOnError` が有効なので、型エラーがあると `dist/app.js` は更新されず、ブラウザには古いコードが表示されたままになる。
 
 ## 構成
 
