@@ -112,3 +112,84 @@ th {
 .error {
   color: #8b2328;
 }
+
+/* 検索フォームと空状態（specs/001-keyword-search.md。値は Figma の node 4:156・4:379） */
+.filter-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #d7e1de;
+  border-radius: 14px;
+}
+.filter-field {
+  display: grid;
+  gap: 6px;
+  width: min(218px, 100%);
+  color: #475f5b;
+  font-size: 12px;
+  font-weight: 700;
+}
+.filter-field input {
+  height: 42px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: #142e2a;
+  background: #ffffff;
+  border: 1px solid #d7e1de;
+  border-radius: 8px;
+}
+.filter-field input::placeholder {
+  color: #475f5b;
+}
+.filter-actions {
+  display: flex;
+  gap: 12px;
+}
+.button {
+  height: 42px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #13584c;
+  background: #ffffff;
+  border: 1px solid #d7e1de;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.button-primary {
+  color: #ffffff;
+  background: #13584c;
+  border-color: #13584c;
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 56px 20px;
+  text-align: center;
+  border-top: 1px solid #d7e1de;
+}
+.empty-state p {
+  margin: 0;
+}
+.empty-title {
+  color: #142e2a;
+  font-size: 17px;
+  font-weight: 700;
+}
+.empty-description {
+  color: #475f5b;
+  font-size: 13px;
+}

@@ -81,20 +81,33 @@ function isTaskList(value: unknown): value is TaskList {
 }
 
 async function getJson<T>(path: string, isValid: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
-  const data: unknown = response.ok ? await response.json() : undefined;
+  let data: unknown;
+  try {
+    const response = await fetch(path, init);
+    data = response.ok ? await response.json() : undefined;
+  } catch {
+    // 通信できない・JSON でないときも、ブラウザの英語のメッセージではなく下の文言で失敗させる
+    data = undefined;
+  }
   if (!isValid(data)) throw new Error("データを読み込めませんでした。");
   return data;
 }
 
+function getTasks(keyword: string): Promise<TaskList> {
+  return getJson(`/api/tasks?keyword=${encodeURIComponent(keyword)}`, isTaskList);
+}
+
 function App() {
   const [session, setSession] = React.useState<Session>();
-  const [tasks, setTasks] = React.useState<Task[]>([]);
+  // 一覧を一度も読み込めていないあいだは undefined（0 件の空状態と区別するため）
+  const [tasks, setTasks] = React.useState<Task[]>();
+  const [keyword, setKeyword] = React.useState("");
+  const [searchedKeyword, setSearchedKeyword] = React.useState("");
   const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState(true);
 
   React.useEffect(() => {
-    Promise.all([getJson("/api/session", isSession), getJson("/api/tasks", isTaskList)])
+    Promise.all([getJson("/api/session", isSession), getTasks("")])
       .then(([session, result]) => {
         setSession(session);
         setTasks(result.tasks);
@@ -112,7 +125,7 @@ function App() {
     setPending(true);
     try {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
-      const result = await getJson("/api/tasks", isTaskList);
+      const result = await getTasks(searchedKeyword);
       setSession(next);
       setTasks(result.tasks);
     } catch (error) {
@@ -120,6 +133,25 @@ function App() {
     } finally {
       setPending(false);
     }
+  }
+
+  async function search(nextKeyword: string) {
+    setError("");
+    setPending(true);
+    try {
+      const result = await getTasks(nextKeyword);
+      setTasks(result.tasks);
+      setSearchedKeyword(nextKeyword);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function clearSearch() {
+    setKeyword("");
+    void search("");
   }
 
   return (
@@ -151,10 +183,40 @@ function App() {
           {error}
         </p>
       )}
+      <form
+        className="filter-panel"
+        role="search"
+        aria-label="タスクの検索"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void search(keyword);
+        }}
+      >
+        <label className="filter-field">
+          キーワード
+          <input
+            type="search"
+            value={keyword}
+            placeholder="タスク名・説明で検索"
+            maxLength={100}
+            onChange={(event) => {
+              setKeyword(event.target.value);
+            }}
+          />
+        </label>
+        <div className="filter-actions">
+          <button type="submit" className="button button-primary" disabled={pending}>
+            検索
+          </button>
+          <button type="button" className="button" disabled={pending} onClick={clearSearch}>
+            クリア
+          </button>
+        </div>
+      </form>
       <section aria-label="タスク一覧" aria-busy={pending}>
         <div className="list-header">
           <h2>タスク一覧</h2>
-          <span>{pending ? "読み込み中…" : `${String(tasks.length)}件`}</span>
+          <span>{pending ? "読み込み中…" : `${String(tasks?.length ?? 0)}件`}</span>
         </div>
         <div className="table-scroll">
           <table>
@@ -167,7 +229,7 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {tasks.map((task) => (
+              {tasks?.map((task) => (
                 <tr key={task.id}>
                   <td className="task-id">{task.id}</td>
                   <td>
@@ -185,6 +247,15 @@ function App() {
             </tbody>
           </table>
         </div>
+        {!pending && tasks?.length === 0 && (
+          <div className="empty-state">
+            <p className="empty-title">条件に一致するタスクがありません</p>
+            <p className="empty-description">キーワードや絞り込み条件を変更してください。</p>
+            <button type="button" className="button" onClick={clearSearch}>
+              条件をクリア
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );
