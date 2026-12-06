@@ -58,11 +58,19 @@ npm run build                                       # 型チェックとビル�
 npm test                                            # テストを全件実行
 node --test test/data.test.mjs                      # 1 ファイルだけ実行
 npm test -- --test-name-pattern="AC1"               # テスト名で絞って実行（正規表現。ほかはスキップと表示される）
+npm run format                                      # すべてのファイルを Prettier で整形
+npm run format:check                                # 整形されているかを確認（変更しない）
 ```
 
 - `npm test` は `node --test` で、`test/` の中の `.js`・`.mjs`・`.cjs` をすべてテストとして実行する。**`test/` にテスト以外の補助ファイルを置かない**（補助が必要ならテストファイルの中に書く）。
 - 既存のテスト `test/data.test.mjs` は仕様に属さない土台のテスト（架空データの整合性）なので、古いファイル名のまま。新しいテストは `test/<番号>-<機能名>.test.mjs` にする。
 - サーバーのコードを変えたら、Ctrl+C で止めて `npm start` で再起動する（自動では再読み込みされない）。
+
+## フォーマッターとリンター
+
+- **Prettier**（`.prettierrc.json`）: `printWidth: 120`、ほかは既定値（ダブルクォート・セミコロンあり）。`.prettierignore` で `dist/`・`node_modules/`・`package-lock.json`・Markdown（`*.md`）を対象外にしている。
+- 自動整形: VS Code では保存時に（`.vscode/settings.json`。拡張機能 Prettier が必要）、Claude Code では `Edit`・`Write` のたびにフック（`.claude/settings.json` → `.claude/hooks/format.mjs`）で整形される。
+- 変更後はテスト・ビルドに加えて整形チェックも成功させる。
 
 ## 構成
 
