@@ -52,6 +52,10 @@ select {
   border-radius: 6px;
   padding: 7px 10px;
   background: white;
+  cursor: pointer;
+}
+select:disabled {
+  cursor: not-allowed;
 }
 section {
   background: white;
@@ -193,4 +197,51 @@ th {
 .empty-description {
   color: #475f5b;
   font-size: 13px;
+}
+
+/* ページ送り（specs/003-pagination.md。値は Figma の node 4:251） */
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* 文字どうしの間は Figma の 16px（gap 4px ＋ ボタンの左右の余白 6px ×2） */
+  gap: 4px;
+  padding: 14px 18px;
+  border-top: 1px solid #d7e1de;
+}
+.page-range {
+  margin-right: auto;
+  color: #475f5b;
+  font-size: 12px;
+}
+.page-step,
+.page-number {
+  /* 押せる範囲を文字より広くする */
+  padding: 8px 6px;
+  font: inherit;
+  font-size: 13px;
+  color: #13584c;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.page-step {
+  font-weight: 500;
+}
+.page-number[aria-current="page"] {
+  margin: 0 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #13584c;
+  border-radius: 20px;
+}
+.page-step:disabled,
+.page-number:disabled {
+  color: #475f5b;
+  cursor: not-allowed;
+}
+.page-number[aria-current="page"]:disabled {
+  color: #ffffff;
 }

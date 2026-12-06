@@ -3,6 +3,7 @@
 import { states } from "./data.mjs";
 
 const maxKeywordLength = 100;
+const pageSize = 5;
 
 function includesWord(task, word) {
   return task.title.toLowerCase().includes(word) || task.description.toLowerCase().includes(word);
@@ -36,4 +37,21 @@ export function listTasks(tasks, users, { keyword, status, assignee }) {
   }
   const matches = (task) => (!status || task.status === status) && (!assignee || task.assigneeId === assignee);
   return { status: 200, body: { tasks: searched.body.tasks.filter(matches) } };
+}
+
+// GET /api/tasks の条件とページ番号で、1 ページ分の一覧を返す（specs/003-pagination.md）。
+// page は URLSearchParams#get の値。ない・空なら 1 ページ目、ページの数より大きければ最後のページ。
+// 不正な値は listTasks の判定（キーワード → ステータス → 担当者）の後に判定する。
+export function listTaskPage(tasks, users, { page, ...conditions }) {
+  const listed = listTasks(tasks, users, conditions);
+  if (listed.status !== 200) return listed;
+  if (page && !/^[1-9][0-9]*$/.test(page)) {
+    return { status: 400, body: { message: "ページの指定が正しくありません。" } };
+  }
+  const all = listed.body.tasks;
+  const totalPages = Math.max(1, Math.ceil(all.length / pageSize));
+  // 桁の多い番号は Number で精度が落ちるが、ページの数より大きいことは変わらないので最後のページになる
+  const current = page ? Math.min(Number(page), totalPages) : 1;
+  const pageTasks = all.slice((current - 1) * pageSize, current * pageSize);
+  return { status: 200, body: { tasks: pageTasks, total: all.length, page: current, pageSize, totalPages } };
 }

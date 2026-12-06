@@ -16,8 +16,13 @@ interface Task {
   assigneeId: string;
   viewerIds: string[];
 }
-interface TaskList {
+// GET /api/tasks の応答（1 ページ分）。total はページ分けの前の件数
+interface TaskPage {
   tasks: Task[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 // 検索フォームの条件。空文字は「すべて」（その条件で絞り込まない）
 interface Conditions {
@@ -78,13 +83,25 @@ function isTask(value: unknown): value is Task {
   );
 }
 
-function isTaskList(value: unknown): value is TaskList {
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function isTaskPage(value: unknown): value is TaskPage {
   return (
     typeof value === "object" &&
     value !== null &&
     "tasks" in value &&
     Array.isArray(value.tasks) &&
-    value.tasks.every(isTask)
+    value.tasks.every(isTask) &&
+    "total" in value &&
+    isNonNegativeInteger(value.total) &&
+    "page" in value &&
+    isNonNegativeInteger(value.page) &&
+    "pageSize" in value &&
+    isNonNegativeInteger(value.pageSize) &&
+    "totalPages" in value &&
+    isNonNegativeInteger(value.totalPages)
   );
 }
 
@@ -101,9 +118,9 @@ async function getJson<T>(path: string, isValid: (value: unknown) => value is T,
   return data;
 }
 
-function getTasks({ keyword, status, assignee }: Conditions): Promise<TaskList> {
-  const query = new URLSearchParams({ keyword, status, assignee });
-  return getJson(`/api/tasks?${query.toString()}`, isTaskList);
+function getTasks({ keyword, status, assignee }: Conditions, page: number): Promise<TaskPage> {
+  const query = new URLSearchParams({ keyword, status, assignee, page: String(page) });
+  return getJson(`/api/tasks?${query.toString()}`, isTaskPage);
 }
 
 // 選択欄の値をステータスにする。「すべて」や想定外の値は空文字
@@ -111,10 +128,16 @@ function toStatusCondition(value: string): Conditions["status"] {
   return statuses.find((status) => status === value) ?? "";
 }
 
+// ページ送りの左の「1–5 / 24件」
+function pageRangeLabel({ tasks, total, page, pageSize }: TaskPage): string {
+  const first = (page - 1) * pageSize + 1;
+  return `${String(first)}–${String(first + tasks.length - 1)} / ${String(total)}件`;
+}
+
 function App() {
   const [session, setSession] = React.useState<Session>();
   // 一覧を一度も読み込めていないあいだは undefined（0 件の空状態と区別するため）
-  const [tasks, setTasks] = React.useState<Task[]>();
+  const [taskPage, setTaskPage] = React.useState<TaskPage>();
   // 入力中の条件と、最後に検索した条件（利用者を切り替えたときに使う）
   const [conditions, setConditions] = React.useState(emptyConditions);
   const [searchedConditions, setSearchedConditions] = React.useState(emptyConditions);
@@ -122,10 +145,10 @@ function App() {
   const [pending, setPending] = React.useState(true);
 
   React.useEffect(() => {
-    Promise.all([getJson("/api/session", isSession), getTasks(emptyConditions)])
+    Promise.all([getJson("/api/session", isSession), getTasks(emptyConditions, 1)])
       .then(([session, result]) => {
         setSession(session);
-        setTasks(result.tasks);
+        setTaskPage(result);
       })
       .catch((error: unknown) => {
         setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
@@ -140,9 +163,10 @@ function App() {
     setPending(true);
     try {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
-      const result = await getTasks(searchedConditions);
+      // 今のページのまま取り直す（ページが減っていれば、サーバーが最後のページを返す）
+      const result = await getTasks(searchedConditions, taskPage?.page ?? 1);
       setSession(next);
-      setTasks(result.tasks);
+      setTaskPage(result);
     } catch (error) {
       setError(error instanceof Error ? error.message : "切り替えに失敗しました。");
     } finally {
@@ -150,12 +174,13 @@ function App() {
     }
   }
 
-  async function search(nextConditions: Conditions) {
+  // 条件を変えて検索するときは 1 ページ目から。ページを移るときは最後に検索した条件のまま
+  async function search(nextConditions: Conditions, page = 1) {
     setError("");
     setPending(true);
     try {
-      const result = await getTasks(nextConditions);
-      setTasks(result.tasks);
+      const result = await getTasks(nextConditions, page);
+      setTaskPage(result);
       setSearchedConditions(nextConditions);
     } catch (error) {
       setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
@@ -167,6 +192,10 @@ function App() {
   function clearSearch() {
     setConditions(emptyConditions);
     void search(emptyConditions);
+  }
+
+  function goToPage(page: number) {
+    void search(searchedConditions, page);
   }
 
   return (
@@ -263,7 +292,7 @@ function App() {
       <section aria-label="タスク一覧" aria-busy={pending}>
         <div className="list-header">
           <h2>タスク一覧</h2>
-          <span>{pending ? "読み込み中…" : `${String(tasks?.length ?? 0)}件`}</span>
+          <span>{pending ? "読み込み中…" : `${String(taskPage?.total ?? 0)}件`}</span>
         </div>
         <div className="table-scroll">
           <table>
@@ -276,7 +305,7 @@ function App() {
               </tr>
             </thead>
             <tbody>
-              {tasks?.map((task) => (
+              {taskPage?.tasks.map((task) => (
                 <tr key={task.id}>
                   <td className="task-id">{task.id}</td>
                   <td>
@@ -294,7 +323,46 @@ function App() {
             </tbody>
           </table>
         </div>
-        {!pending && tasks?.length === 0 && (
+        {taskPage && taskPage.total > 0 && (
+          <nav className="pagination" aria-label="ページ送り">
+            <span className="page-range">{pageRangeLabel(taskPage)}</span>
+            <button
+              type="button"
+              className="page-step"
+              disabled={pending || taskPage.page <= 1}
+              onClick={() => {
+                goToPage(taskPage.page - 1);
+              }}
+            >
+              前へ
+            </button>
+            {Array.from({ length: taskPage.totalPages }, (_, index) => index + 1).map((page) => (
+              <button
+                type="button"
+                className="page-number"
+                key={page}
+                aria-current={page === taskPage.page ? "page" : undefined}
+                disabled={pending}
+                onClick={() => {
+                  goToPage(page);
+                }}
+              >
+                {page}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="page-step"
+              disabled={pending || taskPage.page >= taskPage.totalPages}
+              onClick={() => {
+                goToPage(taskPage.page + 1);
+              }}
+            >
+              次へ
+            </button>
+          </nav>
+        )}
+        {!pending && taskPage?.total === 0 && (
           <div className="empty-state">
             <p className="empty-title">条件に一致するタスクがありません</p>
             <p className="empty-description">キーワードや絞り込み条件を変更してください。</p>

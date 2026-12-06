@@ -28,6 +28,6 @@ npm start
 - `src/app.tsx` は一覧画面です。
 - `server.mjs` は一覧API、デモ利用者の切り替え、画面の配信を担当します。
 - `data.mjs` にタスク、担当者、閲覧可能な利用者の架空データが入っています。
-- `task-search.mjs` はタスクのキーワード検索と、ステータス・担当者による絞り込みの判定です（`specs/001-keyword-search.md`・`specs/002-status-assignee-filter.md`）。
+- `task-search.mjs` はタスクのキーワード検索、ステータス・担当者による絞り込み、ページ分け（1 ページ 5 件）の判定です（`specs/001-keyword-search.md`・`specs/002-status-assignee-filter.md`・`specs/003-pagination.md`）。
 
 起動直後の一覧には全タスクが表示されます。アプリはローカル演習用です。デモ利用者は切り替え可能で、実際のアカウントや認証は使いません。

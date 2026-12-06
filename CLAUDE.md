@@ -93,9 +93,9 @@ npm run format:check                                # 整形されているか�
 
 - `index.html`: 画面の枠。`/vendor/react.js`・`/vendor/react-dom.js`（UMD 版）と `/app.js` を `<script defer>` で読み込む。
 - `src/app.tsx`: 一覧画面のすべて。ES モジュールではない（import・export を書かない。`React`・`ReactDOM` はグローバル変数）。
-  - ステータス値 `statuses`、型 `User`・`Session`・`Task`・`TaskList` と型ガード `isSession`・`isTaskList` など、API 呼び出し `getJson`（応答を型ガードで確かめ、エラーの応答・通信できない・形が合わないときは、どれも「データを読み込めませんでした。」で失敗する）と `getTasks`（検索フォームの条件 `Conditions` を `keyword`・`status`・`assignee` にして一覧を取る）、選択欄の値の変換 `toStatusCondition`、ルートの部品 `App`（デモ利用者の切り替え `switchUser`、検索 `search`・`clearSearch` と検索フォーム（キーワード・ステータス・担当者）、タスクの表、0 件の空状態）、`#root` への描画。
+  - ステータス値 `statuses`、型 `User`・`Session`・`Task`・`TaskPage`（`GET /api/tasks` の 1 ページ分の応答）と型ガード `isSession`・`isTaskPage` など、API 呼び出し `getJson`（応答を型ガードで確かめ、エラーの応答・通信できない・形が合わないときは、どれも「データを読み込めませんでした。」で失敗する）と `getTasks`（検索フォームの条件 `Conditions` とページ番号を `keyword`・`status`・`assignee`・`page` にして一覧を取る）、選択欄の値の変換 `toStatusCondition`、ページ送りの「1–5 / 24件」を作る `pageRangeLabel`、ルートの部品 `App`（デモ利用者の切り替え `switchUser`、検索 `search`・`clearSearch` と検索フォーム（キーワード・ステータス・担当者）、ページ送り `goToPage`、タスクの表、0 件の空状態）、`#root` への描画。
   - `Conditions` は `{ keyword, status, assignee }`。空文字は「すべて」（その条件で絞り込まない）で、初期値は `emptyConditions`。
-  - `App` は入力中の条件 `conditions` と、最後に検索した条件 `searchedConditions` を分けて持つ（利用者を切り替えたときは `searchedConditions` で取り直す）。`tasks` は一度も読み込めていないあいだ `undefined`（0 件の空状態と区別するため）。
+  - `App` は入力中の条件 `conditions` と、最後に検索した条件 `searchedConditions` を分けて持つ（利用者を切り替えたとき・ページを移るときは `searchedConditions` で取り直す）。表示中の 1 ページ分の応答 `taskPage` は、一度も読み込めていないあいだ `undefined`（0 件の空状態と区別するため）。検索・クリアは 1 ページ目から、利用者の切り替えは今のページのまま取り直す。
 - `src/react-dom-client.d.ts`: UMD 版の `ReactDOM` グローバルにある `createRoot` の型を補う宣言。
 - `dist/app.js`: `npm run build` の出力。Git の管理外。`server.mjs` が `/app.js` として配信する。
 - `server.mjs`: API・デモ利用者の切り替え・静的ファイルの配信。import すると 127.0.0.1 の `PORT`（既定 3000）で listen する。
@@ -104,7 +104,8 @@ npm run format:check                                # 整形されているか�
 - `data.mjs`: 架空データ。`users`（3 人）と `tasks`（24 件。`id`・`title`・`description`・`status`・`assigneeId`・`viewerIds`）と、ステータス値の一覧 `states` を export する。副作用がないのでテストから import できる。
 - `task-search.mjs`: キーワード検索と絞り込み（[specs/001-keyword-search.md](specs/001-keyword-search.md)・[specs/002-status-assignee-filter.md](specs/002-status-assignee-filter.md)）。どちらも `GET /api/tasks` の応答のステータスコードと本文 `{ status, body }` を返す純粋関数。
   - `searchTasks(tasks, keyword)`: キーワードだけの判定。
-  - `listTasks(tasks, users, { keyword, status, assignee })`: `searchTasks` のあとでステータス（`data.mjs` の `states`）と担当者（引数の `users` の ID）を判定する。`server.mjs` はこれを呼んで返すだけ。
+  - `listTasks(tasks, users, { keyword, status, assignee })`: `searchTasks` のあとでステータス（`data.mjs` の `states`）と担当者（引数の `users` の ID）を判定する（ページ分けの前の一覧）。
+  - `listTaskPage(tasks, users, { keyword, status, assignee, page })`: `listTasks` の結果を 1 ページ `pageSize`（5）件ずつに分け、1 ページ分を返す（[specs/003-pagination.md](specs/003-pagination.md)）。`server.mjs` はこれを呼んで返すだけ。
 - `styles.css`: 画面のスタイル。ステータスの色を `[data-status="…"]` で切り替える。
 - `specs/`: 仕様。`specs/_template.md` から作る。
 - `test/`: テスト（`node:test`）。
@@ -116,7 +117,7 @@ npm run format:check                                # 整形されているか�
 | --- | --- | --- |
 | `GET /api/session` | `{ currentUser: User, users: User[] }` | なし |
 | `POST /api/session?user=<利用者ID>` | `{ currentUser: User, users: User[] }`。Cookie `demo-user=<ID>`（HttpOnly・SameSite=Strict）を設定する | 400 `{ message: "利用者を選択してください。" }` |
-| `GET /api/tasks?keyword=<キーワード>&status=<ステータス>&assignee=<利用者ID>` | `{ tasks: Task[] }`。3 つの条件を AND で組み合わせる。`keyword` は前後の空白を除き、空白で区切った語をすべてタスク名か説明に含むタスク（英字の大小は区別しない）。`status` はステータスが一致、`assignee` は担当者が一致するタスク。ない・空の条件では絞り込まない | 400（キーワード → ステータス → 担当者の順に判定し、最初の 1 つ）: `{ message: "キーワードは100文字以内で入力してください。" }`（前後の空白を除いて 101 文字以上）、`{ message: "ステータスの指定が正しくありません。" }`（3 つの値以外）、`{ message: "担当者の指定が正しくありません。" }`（利用者の ID 以外） |
+| `GET /api/tasks?keyword=<キーワード>&status=<ステータス>&assignee=<利用者ID>&page=<ページ番号>` | `{ tasks: Task[], total, page, pageSize, totalPages }`。3 つの条件を AND で組み合わせる。`keyword` は前後の空白を除き、空白で区切った語をすべてタスク名か説明に含むタスク（英字の大小は区別しない）。`status` はステータスが一致、`assignee` は担当者が一致するタスク。ない・空の条件では絞り込まない。その結果を 1 ページ `pageSize`（5）件に分け、`page` のページの分を `tasks` に入れる（`total` は分ける前の件数。`page` がない・空なら 1、`totalPages` より大きければ最後のページ。0 件なら `page`・`totalPages` は 1） | 400（キーワード → ステータス → 担当者 → ページの順に判定し、最初の 1 つ）: `{ message: "キーワードは100文字以内で入力してください。" }`（前後の空白を除いて 101 文字以上）、`{ message: "ステータスの指定が正しくありません。" }`（3 つの値以外）、`{ message: "担当者の指定が正しくありません。" }`（利用者の ID 以外）、`{ message: "ページの指定が正しくありません。" }`（1 以上の整数でない） |
 | 上記以外の GET（静的ファイル） | ファイルの中身 | 404 `{ message: "ページが見つかりません。" }`、500 `{ message: "ファイルを読み込めませんでした。npm start で再起動してください。" }` |
 
 - `User` は `{ id, name }`、`Task` は `data.mjs` の `tasks` の要素の形。
@@ -129,10 +130,10 @@ npm run format:check                                # 整形されているか�
 - **同じ値や規則を二重に定義しない**: 今どうしても二か所以上に書かれている値は次のとおり。変えるときはすべてを直し、新しい値はこの一覧を増やさないように置き場所を考える（クライアントはバンドラーがなくサーバーの `.mjs` を import できないため、今は一本化の予定はない）。
   - ステータス値「未着手・進行中・完了」（`data.mjs` の `states`。サーバーの判定 `task-search.mjs` もこれを import する ／ `src/app.tsx` の `statuses`。型・型ガード・選択欄の選択肢もこれから作る ／ `styles.css` の `.status[data-status="…"]`）
   - 利用者とタスクの形（`data.mjs` の `users`・`tasks` ／ `src/app.tsx` の `User`・`Task` とその型ガード `isUser`・`isTask`）
-  - API の応答の形 `{ currentUser, users }`・`{ tasks }`（`server.mjs` のルーティング ／ `src/app.tsx` の `Session`・`TaskList` とその型ガード `isSession`・`isTaskList`）
+  - API の応答の形 `{ currentUser, users }`・`{ tasks, total, page, pageSize, totalPages }`（`server.mjs` のルーティングと `task-search.mjs` の `listTaskPage` ／ `src/app.tsx` の `Session`・`TaskPage` とその型ガード `isSession`・`isTaskPage`）。1 ページの件数 5 はサーバーの `pageSize` だけに書き、画面は応答の `pageSize` を使う
   - API のパス `/api/session`・`/api/tasks` とクエリ名 `user`（`server.mjs` のルーティング ／ `src/app.tsx` の `App` と `switchUser`）
   - 利用者 ID の形式（`server.mjs` の `currentUser` の正規表現 `[a-z]+` ／ `data.mjs` の `users` の `id`）
-  - 検索と絞り込みのクエリ名 `keyword`・`status`・`assignee`（`server.mjs` の `GET /api/tasks` ／ `src/app.tsx` の `Conditions` と `getTasks`）
+  - 検索・絞り込み・ページ分けのクエリ名 `keyword`・`status`・`assignee`・`page`（`server.mjs` の `GET /api/tasks` ／ `src/app.tsx` の `Conditions` と `getTasks`）
   - キーワードの最大文字数 100（`task-search.mjs` の `maxKeywordLength` ／ `src/app.tsx` の入力欄の `maxLength`）
 - **エラー応答の形**: サーバーは `{ message }`（日本語の文。利用者にそのまま見せられるもの）と適切なステータスコードで返す。
   - 注意: クライアントの `getJson` は応答の `message` を読まず、失敗するといつも「データを読み込めませんでした。」を表示する（直すには仕様が必要）。
