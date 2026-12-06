@@ -31,7 +31,7 @@ const entries = [
   ["サポート運用の引き継ぎ", "連絡先と作業フローをまとめる"],
 ];
 
-const states = ["未着手", "進行中", "完了"];
+export const states = ["未着手", "進行中", "完了"];
 const accessGroups = [["aki", "ren", "mai"], ["aki"], ["ren", "mai"], ["mai"]];
 
 export const tasks = entries.map(([title, description], index) => ({

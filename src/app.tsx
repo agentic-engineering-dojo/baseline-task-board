@@ -19,6 +19,14 @@ interface Task {
 interface TaskList {
   tasks: Task[];
 }
+// 検索フォームの条件。空文字は「すべて」（その条件で絞り込まない）
+interface Conditions {
+  keyword: string;
+  status: Task["status"] | "";
+  assignee: string;
+}
+
+const emptyConditions: Conditions = { keyword: "", status: "", assignee: "" };
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
@@ -93,21 +101,28 @@ async function getJson<T>(path: string, isValid: (value: unknown) => value is T,
   return data;
 }
 
-function getTasks(keyword: string): Promise<TaskList> {
-  return getJson(`/api/tasks?keyword=${encodeURIComponent(keyword)}`, isTaskList);
+function getTasks({ keyword, status, assignee }: Conditions): Promise<TaskList> {
+  const query = new URLSearchParams({ keyword, status, assignee });
+  return getJson(`/api/tasks?${query.toString()}`, isTaskList);
+}
+
+// 選択欄の値をステータスにする。「すべて」や想定外の値は空文字
+function toStatusCondition(value: string): Conditions["status"] {
+  return statuses.find((status) => status === value) ?? "";
 }
 
 function App() {
   const [session, setSession] = React.useState<Session>();
   // 一覧を一度も読み込めていないあいだは undefined（0 件の空状態と区別するため）
   const [tasks, setTasks] = React.useState<Task[]>();
-  const [keyword, setKeyword] = React.useState("");
-  const [searchedKeyword, setSearchedKeyword] = React.useState("");
+  // 入力中の条件と、最後に検索した条件（利用者を切り替えたときに使う）
+  const [conditions, setConditions] = React.useState(emptyConditions);
+  const [searchedConditions, setSearchedConditions] = React.useState(emptyConditions);
   const [error, setError] = React.useState("");
   const [pending, setPending] = React.useState(true);
 
   React.useEffect(() => {
-    Promise.all([getJson("/api/session", isSession), getTasks("")])
+    Promise.all([getJson("/api/session", isSession), getTasks(emptyConditions)])
       .then(([session, result]) => {
         setSession(session);
         setTasks(result.tasks);
@@ -125,7 +140,7 @@ function App() {
     setPending(true);
     try {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
-      const result = await getTasks(searchedKeyword);
+      const result = await getTasks(searchedConditions);
       setSession(next);
       setTasks(result.tasks);
     } catch (error) {
@@ -135,13 +150,13 @@ function App() {
     }
   }
 
-  async function search(nextKeyword: string) {
+  async function search(nextConditions: Conditions) {
     setError("");
     setPending(true);
     try {
-      const result = await getTasks(nextKeyword);
+      const result = await getTasks(nextConditions);
       setTasks(result.tasks);
-      setSearchedKeyword(nextKeyword);
+      setSearchedConditions(nextConditions);
     } catch (error) {
       setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
     } finally {
@@ -150,8 +165,8 @@ function App() {
   }
 
   function clearSearch() {
-    setKeyword("");
-    void search("");
+    setConditions(emptyConditions);
+    void search(emptyConditions);
   }
 
   return (
@@ -189,20 +204,52 @@ function App() {
         aria-label="タスクの検索"
         onSubmit={(event) => {
           event.preventDefault();
-          void search(keyword);
+          void search(conditions);
         }}
       >
         <label className="filter-field">
           キーワード
           <input
             type="search"
-            value={keyword}
+            value={conditions.keyword}
             placeholder="タスク名・説明で検索"
             maxLength={100}
             onChange={(event) => {
-              setKeyword(event.target.value);
+              setConditions({ ...conditions, keyword: event.target.value });
             }}
           />
+        </label>
+        <label className="filter-field">
+          ステータス
+          <select
+            value={conditions.status}
+            onChange={(event) => {
+              setConditions({ ...conditions, status: toStatusCondition(event.target.value) });
+            }}
+          >
+            <option value="">すべて</option>
+            {statuses.map((status) => (
+              <option value={status} key={status}>
+                {status}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="filter-field">
+          担当者
+          <select
+            value={conditions.assignee}
+            onChange={(event) => {
+              setConditions({ ...conditions, assignee: event.target.value });
+            }}
+          >
+            <option value="">すべて</option>
+            {session?.users.map((user) => (
+              <option value={user.id} key={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
         </label>
         <div className="filter-actions">
           <button type="submit" className="button button-primary" disabled={pending}>
