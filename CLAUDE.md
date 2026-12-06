@@ -58,6 +58,7 @@ npm run build                                       # 型チェックとビル�
 npm test                                            # テストを全件実行
 node --test test/data.test.mjs                      # 1 ファイルだけ実行
 npm test -- --test-name-pattern="AC1"               # テスト名で絞って実行（正規表現。ほかはスキップと表示される）
+npm run lint                                        # ESLint でリント
 npm run format                                      # すべてのファイルを Prettier で整形
 npm run format:check                                # 整形されているかを確認（変更しない）
 ```
@@ -70,13 +71,26 @@ npm run format:check                                # 整形されているか�
 
 - **Prettier**（`.prettierrc.json`）: `printWidth: 120`、ほかは既定値（ダブルクォート・セミコロンあり）。`.prettierignore` で `dist/`・`node_modules/`・`package-lock.json`・Markdown（`*.md`）を対象外にしている。
 - 自動整形: VS Code では保存時に（`.vscode/settings.json`。拡張機能 Prettier が必要）、Claude Code では `Edit`・`Write` のたびにフック（`.claude/settings.json` → `.claude/hooks/format.mjs`）で整形される。
-- 変更後はテスト・ビルドに加えて整形チェックも成功させる。
+- **ESLint**（`eslint.config.mjs`、フラットコンフィグ）: すべての JS に `@eslint/js` の推奨ルール。`*.mjs` は Node.js のグローバル変数で、型情報なし。`src/**/*.{ts,tsx}` は typescript-eslint の `strictTypeChecked`・`stylisticTypeChecked`（型情報つき）と `eslint-plugin-react-hooks` の推奨ルールに加えて、`consistent-type-assertions` を `assertionStyle: "never"` にしている。
+- 変更後はテスト・ビルドに加えてリントと整形チェックも成功させる。ルールを `eslint-disable` のコメントや設定の変更で無効にしない。
+
+## TypeScript の書き方
+
+型チェックとリントで強制しているもの。
+
+- エラーは `unknown` で受け、`error instanceof Error ? error.message : "<既定のメッセージ>"` で判定する（`catch` のコールバックの引数も `unknown`）。
+- 型アサーション（`as`）を使わない（`as const` は可）。API の応答など外から来た値は `unknown` で受け、型ガード（`value is T`）で確かめてから使う（`getJson` は型ガードを引数に取る）。非 null アサーション（`!`）も使わない。
+- 型定義が実行時と合わないときは `as` ではなく `.d.ts` で補う（例: `src/react-dom-client.d.ts`）。`.d.ts` は出力されないので、`dist/app.js` に `import` 文は出ない。
+- オブジェクトの型は `interface`、ユニオンや派生型は `type`。
+- void を返すアロー関数は `{}` で囲む。Promise を返す関数を投げっぱなしで呼ぶときは `void` を付ける。
+- テンプレート文字列に入れる数値は `String(…)` で変換する。
 
 ## 構成
 
 - `index.html`: 画面の枠。`/vendor/react.js`・`/vendor/react-dom.js`（UMD 版）と `/app.js` を `<script defer>` で読み込む。
 - `src/app.tsx`: 一覧画面のすべて。ES モジュールではない（import・export を書かない。`React`・`ReactDOM` はグローバル変数）。
-  - 型 `User`・`Session`・`Task`、API 呼び出し `getJson`、ルートの部品 `App`（デモ利用者の切り替え `switchUser`、タスクの表）、`#root` への描画。
+  - ステータス値 `statuses`、型 `User`・`Session`・`Task`・`TaskList` と型ガード `isSession`・`isTaskList` など、API 呼び出し `getJson`（応答を型ガードで確かめ、形が合わない・失敗したときは「データを読み込めませんでした。」で失敗する）、ルートの部品 `App`（デモ利用者の切り替え `switchUser`、タスクの表）、`#root` への描画。
+- `src/react-dom-client.d.ts`: UMD 版の `ReactDOM` グローバルにある `createRoot` の型を補う宣言。
 - `dist/app.js`: `npm run build` の出力。Git の管理外。`server.mjs` が `/app.js` として配信する。
 - `server.mjs`: API・デモ利用者の切り替え・静的ファイルの配信。import すると 127.0.0.1 の `PORT`（既定 3000）で listen する。
   - `staticFiles`（配信するパスとファイルの表。`node_modules` の React の UMD 版もここから配信する）、`json`（JSON 応答を返す補助関数）、`currentUser`（Cookie `demo-user` から利用者を決める）。
@@ -104,14 +118,14 @@ npm run format:check                                # 整形されているか�
 - **最小の権限を既定にする**: 利用者・ロール・閲覧権限が判定できないときは、何も返さない・何もさせない。既定の利用者や配列の先頭の要素（`users[0]` など）に頼って権限を決めない。
   - 注意: 現在の `server.mjs` の `currentUser` はこれに反している（「構成」を参照。直すには仕様が必要）。
 - **同じ値や規則を二重に定義しない**: 今どうしても二か所以上に書かれている値は次のとおり。変えるときはすべてを直し、新しい値はこの一覧を増やさないように置き場所を考える（クライアントはバンドラーがなくサーバーの `.mjs` を import できないため、今は一本化の予定はない）。
-  - ステータス値「未着手・進行中・完了」（`data.mjs` の `states` ／ `src/app.tsx` の `Task["status"]` ／ `styles.css` の `.status[data-status="…"]`）
-  - 利用者とタスクの形（`data.mjs` の `users`・`tasks` ／ `src/app.tsx` の `User`・`Task`）
-  - API の応答の形 `{ currentUser, users }`・`{ tasks }`（`server.mjs` のルーティング ／ `src/app.tsx` の `Session` と `getJson` の型引数）
+  - ステータス値「未着手・進行中・完了」（`data.mjs` の `states` ／ `src/app.tsx` の `statuses` ／ `styles.css` の `.status[data-status="…"]`）
+  - 利用者とタスクの形（`data.mjs` の `users`・`tasks` ／ `src/app.tsx` の `User`・`Task` とその型ガード `isUser`・`isTask`）
+  - API の応答の形 `{ currentUser, users }`・`{ tasks }`（`server.mjs` のルーティング ／ `src/app.tsx` の `Session`・`TaskList` とその型ガード `isSession`・`isTaskList`）
   - API のパス `/api/session`・`/api/tasks` とクエリ名 `user`（`server.mjs` のルーティング ／ `src/app.tsx` の `App` と `switchUser`）
   - 利用者 ID の形式（`server.mjs` の `currentUser` の正規表現 `[a-z]+` ／ `data.mjs` の `users` の `id`）
 - **エラー応答の形**: サーバーは `{ message }`（日本語の文。利用者にそのまま見せられるもの）と適切なステータスコードで返す。
   - 注意: クライアントの `getJson` は応答の `message` を読まず、失敗するといつも「データを読み込めませんでした。」を表示する（直すには仕様が必要）。
 - **ファイルの中の並び順**: 追加するものは該当する位置に置く。
-  - `src/app.tsx`: 型 → API の呼び出し → ルートの部品 `App`（state → effect → イベントの処理 → JSX）→ `#root` への描画。表示用の関数や小さな部品を足すときは、API の呼び出しと `App` の間に置く。ファイルを分けないのは、ES モジュールにすると配信方法の変更が必要になるため（「開発の進め方」の注意を参照）。
+  - `src/app.tsx`: 定数と型 → 型ガード → API の呼び出し → ルートの部品 `App`（state → effect → イベントの処理 → JSX）→ `#root` への描画。表示用の関数や小さな部品を足すときは、API の呼び出しと `App` の間に置く。ファイルを分けないのは、ES モジュールにすると配信方法の変更が必要になるため（「開発の進め方」の注意を参照）。
   - `server.mjs`: import → 静的ファイルの表 → 補助関数 → ルーティング（`createServer` の中。API → 静的ファイルの順）→ listen。
   - `data.mjs`: 利用者 → 元データ → 定数 → タスクの生成。

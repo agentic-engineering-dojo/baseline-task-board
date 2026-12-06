@@ -1,18 +1,90 @@
-type User = { id: string; name: string };
-type Session = { currentUser: User; users: User[] };
-type Task = {
+const statuses = ["未着手", "進行中", "完了"] as const;
+
+interface User {
+  id: string;
+  name: string;
+}
+interface Session {
+  currentUser: User;
+  users: User[];
+}
+interface Task {
   id: string;
   title: string;
   description: string;
-  status: "未着手" | "進行中" | "完了";
+  status: (typeof statuses)[number];
   assigneeId: string;
   viewerIds: string[];
-};
+}
+interface TaskList {
+  tasks: Task[];
+}
 
-async function getJson<T>(path: string, init?: RequestInit): Promise<T> {
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
+}
+
+function isStatus(value: unknown): value is Task["status"] {
+  return statuses.some((status) => status === value);
+}
+
+function isUser(value: unknown): value is User {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "name" in value &&
+    typeof value.name === "string"
+  );
+}
+
+function isSession(value: unknown): value is Session {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "currentUser" in value &&
+    isUser(value.currentUser) &&
+    "users" in value &&
+    Array.isArray(value.users) &&
+    value.users.every(isUser)
+  );
+}
+
+function isTask(value: unknown): value is Task {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "title" in value &&
+    typeof value.title === "string" &&
+    "description" in value &&
+    typeof value.description === "string" &&
+    "status" in value &&
+    isStatus(value.status) &&
+    "assigneeId" in value &&
+    typeof value.assigneeId === "string" &&
+    "viewerIds" in value &&
+    isStringArray(value.viewerIds)
+  );
+}
+
+function isTaskList(value: unknown): value is TaskList {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "tasks" in value &&
+    Array.isArray(value.tasks) &&
+    value.tasks.every(isTask)
+  );
+}
+
+async function getJson<T>(path: string, isValid: (value: unknown) => value is T, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
-  if (!response.ok) throw new Error("データを読み込めませんでした。");
-  return response.json() as Promise<T>;
+  const data: unknown = response.ok ? await response.json() : undefined;
+  if (!isValid(data)) throw new Error("データを読み込めませんでした。");
+  return data;
 }
 
 function App() {
@@ -22,21 +94,25 @@ function App() {
   const [pending, setPending] = React.useState(true);
 
   React.useEffect(() => {
-    Promise.all([getJson<Session>("/api/session"), getJson<{ tasks: Task[] }>("/api/tasks")])
+    Promise.all([getJson("/api/session", isSession), getJson("/api/tasks", isTaskList)])
       .then(([session, result]) => {
         setSession(session);
         setTasks(result.tasks);
       })
-      .catch((error: Error) => setError(error.message))
-      .finally(() => setPending(false));
+      .catch((error: unknown) => {
+        setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
+      })
+      .finally(() => {
+        setPending(false);
+      });
   }, []);
 
   async function switchUser(userId: string) {
     setError("");
     setPending(true);
     try {
-      const next = await getJson<Session>(`/api/session?user=${encodeURIComponent(userId)}`, { method: "POST" });
-      const result = await getJson<{ tasks: Task[] }>("/api/tasks");
+      const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
+      const result = await getJson("/api/tasks", isTaskList);
       setSession(next);
       setTasks(result.tasks);
     } catch (error) {
@@ -78,7 +154,7 @@ function App() {
       <section aria-label="タスク一覧" aria-busy={pending}>
         <div className="list-header">
           <h2>タスク一覧</h2>
-          <span>{pending ? "読み込み中…" : `${tasks.length}件`}</span>
+          <span>{pending ? "読み込み中…" : `${String(tasks.length)}件`}</span>
         </div>
         <div className="table-scroll">
           <table>
@@ -116,6 +192,5 @@ function App() {
 
 const root = document.getElementById("root");
 if (!root) throw new Error("表示先がありません。");
-// The UMD development bundle exposes the client API on its ReactDOM global.
-const reactClient = ReactDOM as typeof ReactDOM & typeof import("react-dom/client");
-reactClient.createRoot(root).render(<App />);
+// UMD 版の ReactDOM グローバルは createRoot も持つ（型は src/react-dom-client.d.ts で補う）
+ReactDOM.createRoot(root).render(<App />);
