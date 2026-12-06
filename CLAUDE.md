@@ -84,6 +84,10 @@ npm run format:check                                # 整形されているか�
 - オブジェクトの型は `interface`、ユニオンや派生型は `type`。
 - void を返すアロー関数は `{}` で囲む。Promise を返す関数を投げっぱなしで呼ぶときは `void` を付ける。
 - テンプレート文字列に入れる数値は `String(…)` で変換する。
+- 型チェック（`tsconfig.json`）は `strict` に加えて `noUncheckedIndexedAccess`・`exactOptionalPropertyTypes`・`noImplicitReturns`・`noFallthroughCasesInSwitch`・`noImplicitOverride`・`noUnusedLocals`・`noUnusedParameters`・`noPropertyAccessFromIndexSignature`・`noEmitOnError` を有効にしている。
+  - 配列の添字アクセス（`items[0]` など）は `undefined` になりうるものとして扱い、確かめてから使う。
+  - 省略できるプロパティに `undefined` を明示的に入れない（入れるなら型に `| undefined` を書く）。
+  - インデックスシグネチャの型のプロパティは `obj["key"]` で読む。
 
 ## 構成
 
