@@ -7,13 +7,13 @@ const staticFiles = new Map([
   ["/styles.css", ["./styles.css", "text/css; charset=utf-8"]],
   ["/app.js", ["./dist/app.js", "text/javascript; charset=utf-8"]],
   ["/vendor/react.js", ["./node_modules/react/umd/react.development.js", "text/javascript; charset=utf-8"]],
-  ["/vendor/react-dom.js", ["./node_modules/react-dom/umd/react-dom.development.js", "text/javascript; charset=utf-8"]]
+  ["/vendor/react-dom.js", ["./node_modules/react-dom/umd/react-dom.development.js", "text/javascript; charset=utf-8"]],
 ]);
 
 function json(response, status, data) {
   response.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": "no-store"
+    "Cache-Control": "no-store",
   });
   response.end(JSON.stringify(data));
 }

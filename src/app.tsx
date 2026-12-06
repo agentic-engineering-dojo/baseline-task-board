@@ -23,7 +23,10 @@ function App() {
 
   React.useEffect(() => {
     Promise.all([getJson<Session>("/api/session"), getJson<{ tasks: Task[] }>("/api/tasks")])
-      .then(([session, result]) => { setSession(session); setTasks(result.tasks); })
+      .then(([session, result]) => {
+        setSession(session);
+        setTasks(result.tasks);
+      })
       .catch((error: Error) => setError(error.message))
       .finally(() => setPending(false));
   }, []);
@@ -46,27 +49,64 @@ function App() {
   return (
     <div className="container">
       <header className="page-header">
-        <div><p className="eyebrow">チームの作業一覧</p><h1>タスク管理</h1></div>
-        {session && <label className="user-select">デモ利用者
-          <select value={session.currentUser.id} disabled={pending} onChange={event => void switchUser(event.target.value)}>
-            {session.users.map(user => <option value={user.id} key={user.id}>{user.name}</option>)}
-          </select>
-        </label>}
+        <div>
+          <p className="eyebrow">チームの作業一覧</p>
+          <h1>タスク管理</h1>
+        </div>
+        {session && (
+          <label className="user-select">
+            デモ利用者
+            <select
+              value={session.currentUser.id}
+              disabled={pending}
+              onChange={(event) => void switchUser(event.target.value)}
+            >
+              {session.users.map((user) => (
+                <option value={user.id} key={user.id}>
+                  {user.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </header>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <section aria-label="タスク一覧" aria-busy={pending}>
-        <div className="list-header"><h2>タスク一覧</h2><span>{pending ? "読み込み中…" : `${tasks.length}件`}</span></div>
+        <div className="list-header">
+          <h2>タスク一覧</h2>
+          <span>{pending ? "読み込み中…" : `${tasks.length}件`}</span>
+        </div>
         <div className="table-scroll">
           <table>
-            <thead><tr><th scope="col">ID</th><th scope="col">タスク</th><th scope="col">ステータス</th><th scope="col">担当者</th></tr></thead>
-            <tbody>{tasks.map(task => (
-              <tr key={task.id}>
-                <td className="task-id">{task.id}</td>
-                <td><strong>{task.title}</strong><div className="description">{task.description}</div></td>
-                <td><span className="status" data-status={task.status}>{task.status}</span></td>
-                <td>{session?.users.find(user => user.id === task.assigneeId)?.name ?? "—"}</td>
+            <thead>
+              <tr>
+                <th scope="col">ID</th>
+                <th scope="col">タスク</th>
+                <th scope="col">ステータス</th>
+                <th scope="col">担当者</th>
               </tr>
-            ))}</tbody>
+            </thead>
+            <tbody>
+              {tasks.map((task) => (
+                <tr key={task.id}>
+                  <td className="task-id">{task.id}</td>
+                  <td>
+                    <strong>{task.title}</strong>
+                    <div className="description">{task.description}</div>
+                  </td>
+                  <td>
+                    <span className="status" data-status={task.status}>
+                      {task.status}
+                    </span>
+                  </td>
+                  <td>{session?.users.find((user) => user.id === task.assigneeId)?.name ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
           </table>
         </div>
       </section>

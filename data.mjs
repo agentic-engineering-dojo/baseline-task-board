@@ -1,7 +1,7 @@
 export const users = [
   { id: "aki", name: "秋山" },
   { id: "ren", name: "蓮見" },
-  { id: "mai", name: "前田" }
+  { id: "mai", name: "前田" },
 ];
 
 const entries = [
@@ -28,7 +28,7 @@ const entries = [
   ["定例レビューの準備", "未解決の論点をまとめる"],
   ["権限仕様の棚卸し", "ロールごとの閲覧対象を整理する"],
   ["一覧のアクセシビリティ確認", "キーボードでの操作を点検する"],
-  ["サポート運用の引き継ぎ", "連絡先と作業フローをまとめる"]
+  ["サポート運用の引き継ぎ", "連絡先と作業フローをまとめる"],
 ];
 
 const states = ["未着手", "進行中", "完了"];
@@ -40,5 +40,5 @@ export const tasks = entries.map(([title, description], index) => ({
   description,
   status: states[index % states.length],
   assigneeId: users[Math.floor(index / 2) % users.length].id,
-  viewerIds: accessGroups[index % accessGroups.length]
+  viewerIds: accessGroups[index % accessGroups.length],
 }));
