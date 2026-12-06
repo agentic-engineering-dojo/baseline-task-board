@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { tasks, users } from "./data.mjs";
-import { listTaskPage } from "./task-search.mjs";
+import { findCurrentUser, findUser } from "./session.mjs";
+import { listVisibleTaskPage } from "./task-search.mjs";
 
 const staticFiles = new Map([
   ["/", ["./index.html", "text/html; charset=utf-8"]],
@@ -19,24 +20,19 @@ function json(response, status, data) {
   response.end(JSON.stringify(data));
 }
 
-function currentUser(request) {
-  const match = /(?:^|;\s*)demo-user=([a-z]+)(?:;|$)/.exec(request.headers.cookie ?? "");
-  return users.find(({ id }) => match?.[1] === id) ?? users[0];
-}
-
 const server = createServer(async (request, response) => {
   const url = new URL(request.url ?? "/", "http://localhost");
   if (request.method === "GET" && url.pathname === "/api/session") {
-    return json(response, 200, { currentUser: currentUser(request), users });
+    return json(response, 200, { currentUser: findCurrentUser(users, request.headers.cookie), users });
   }
   if (request.method === "POST" && url.pathname === "/api/session") {
-    const user = users.find(({ id }) => id === url.searchParams.get("user"));
+    const user = findUser(users, url.searchParams.get("user"));
     if (!user) return json(response, 400, { message: "利用者を選択してください。" });
     response.setHeader("Set-Cookie", `demo-user=${user.id}; HttpOnly; SameSite=Strict; Path=/`);
     return json(response, 200, { currentUser: user, users });
   }
   if (request.method === "GET" && url.pathname === "/api/tasks") {
-    const result = listTaskPage(tasks, users, {
+    const result = listVisibleTaskPage(tasks, users, findCurrentUser(users, request.headers.cookie), {
       keyword: url.searchParams.get("keyword"),
       status: url.searchParams.get("status"),
       assignee: url.searchParams.get("assignee"),

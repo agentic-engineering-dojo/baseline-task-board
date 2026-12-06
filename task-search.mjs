@@ -55,3 +55,11 @@ export function listTaskPage(tasks, users, { page, ...conditions }) {
   const pageTasks = all.slice((current - 1) * pageSize, current * pageSize);
   return { status: 200, body: { tasks: pageTasks, total: all.length, page: current, pageSize, totalPages } };
 }
+
+// 利用者が閲覧できるタスク（viewerIds に利用者の ID を含むもの）だけで 1 ページ分の一覧を返す（specs/005-viewer-permission.md）。
+// user は session.mjs の findCurrentUser の値。null（判定できない）なら何も返さず 401 にし、ほかの条件より先に判定する。
+export function listVisibleTaskPage(tasks, users, user, query) {
+  if (!user) return { status: 401, body: { message: "利用者を選択してください。" } };
+  const visible = tasks.filter(({ viewerIds }) => viewerIds.includes(user.id));
+  return listTaskPage(visible, users, query);
+}

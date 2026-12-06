@@ -28,6 +28,7 @@ npm start
 - `src/app.tsx` は一覧画面です。検索・絞り込み・ページは URL（例: `/?status=完了&page=2`）に入るので、再読み込みや URL の共有、ブラウザの「戻る」「進む」のあとも保たれます（`specs/004-url-state.md`）。
 - `server.mjs` は一覧API、デモ利用者の切り替え、画面の配信を担当します。
 - `data.mjs` にタスク、担当者、閲覧可能な利用者の架空データが入っています。
-- `task-search.mjs` はタスクのキーワード検索、ステータス・担当者による絞り込み、ページ分け（1 ページ 5 件）の判定です（`specs/001-keyword-search.md`・`specs/002-status-assignee-filter.md`・`specs/003-pagination.md`）。
+- `task-search.mjs` はタスクのキーワード検索、ステータス・担当者による絞り込み、ページ分け（1 ページ 5 件）、閲覧権限による絞り込みの判定です（`specs/001-keyword-search.md`〜`specs/003-pagination.md`・`specs/005-viewer-permission.md`）。
+- `session.mjs` は Cookie からデモ利用者を決める判定です（`specs/005-viewer-permission.md`）。
 
-起動直後の一覧には全タスクが表示されます。アプリはローカル演習用です。デモ利用者は切り替え可能で、実際のアカウントや認証は使いません。
+初めて開いたときはデモ利用者が決まっていないので、画面右上の「デモ利用者」で利用者を選ぶと、その利用者が閲覧できるタスクだけが表示されます（秋山・蓮見は 12 件、前田は 18 件）。アプリはローカル演習用です。デモ利用者は切り替え可能で、実際のアカウントや認証は使いません。
