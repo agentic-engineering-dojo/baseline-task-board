@@ -93,8 +93,10 @@ npm run format:check                                # 整形されているか�
 
 - `index.html`: 画面の枠。`/vendor/react.js`・`/vendor/react-dom.js`（UMD 版）と `/app.js` を `<script defer>` で読み込む。
 - `src/app.tsx`: 一覧画面のすべて。ES モジュールではない（import・export を書かない。`React`・`ReactDOM` はグローバル変数）。
-  - ステータス値 `statuses`、型 `User`・`Session`・`Task`・`TaskPage`（`GET /api/tasks` の 1 ページ分の応答）と型ガード `isSession`・`isTaskPage` など、API 呼び出し `getJson`（応答を型ガードで確かめ、エラーの応答・通信できない・形が合わないときは、どれも「データを読み込めませんでした。」で失敗する）と `getTasks`（検索フォームの条件 `Conditions` とページ番号を `keyword`・`status`・`assignee`・`page` にして一覧を取る）、選択欄の値の変換 `toStatusCondition`、ページ送りの「1–5 / 24件」を作る `pageRangeLabel`、ルートの部品 `App`（デモ利用者の切り替え `switchUser`、検索 `search`・`clearSearch` と検索フォーム（キーワード・ステータス・担当者）、ページ送り `goToPage`、タスクの表、0 件の空状態）、`#root` への描画。
+  - ステータス値 `statuses`、型 `User`・`Session`・`Task`・`TaskPage`（`GET /api/tasks` の 1 ページ分の応答）と型ガード `isSession`・`isTaskPage` など、API 呼び出し `getJson`（応答を型ガードで確かめ、エラーの応答・通信できない・形が合わないときは、どれも「データを読み込めませんでした。」で失敗する）と `getTasks`（`TaskQuery` を `keyword`・`status`・`assignee`・`page` にして一覧を取る）と `getTasksForUrl`（URL の条件で一覧を取り、条件付きの URL で失敗したら条件なしで読み直して `urlWasInvalid` を返す）、選択欄の値の変換 `toStatusCondition`・`toConditions`、URL の読み書き `readTaskQuery`・`listUrl`・`updateUrl`、ページ送りの「1–5 / 24件」を作る `pageRangeLabel`、ルートの部品 `App`（デモ利用者の切り替え `switchUser`、検索 `search`・`clearSearch` と検索フォーム（キーワード・ステータス・担当者）、ページ送り `goToPage`、タスクの表、0 件の空状態）、`#root` への描画。
   - `Conditions` は `{ keyword, status, assignee }`。空文字は「すべて」（その条件で絞り込まない）で、初期値は `emptyConditions`。
+  - `TaskQuery` は API に送る `{ keyword, status, assignee, page }`（すべて文字列）。URL から読んだ値は不正なこともあるので、画面で判定せずにそのまま送り、判定はサーバーに任せる（[specs/004-url-state.md](specs/004-url-state.md) の AC6）。
+  - URL と履歴（[specs/004-url-state.md](specs/004-url-state.md)）: 最初の表示と「戻る」「進む」（`popstate`）は、effect の中の `showUrl` で URL の条件とページを表示し、フォームもその条件にする。検索・クリア・ページの移動が成功したら `history.pushState` で履歴を足し、URL のページ番号の補正・利用者の切り替え・不正な URL のときは `history.replaceState` で置き換える（どちらも URL が変わるときだけ）。
   - `App` は入力中の条件 `conditions` と、最後に検索した条件 `searchedConditions` を分けて持つ（利用者を切り替えたとき・ページを移るときは `searchedConditions` で取り直す）。表示中の 1 ページ分の応答 `taskPage` は、一度も読み込めていないあいだ `undefined`（0 件の空状態と区別するため）。検索・クリアは 1 ページ目から、利用者の切り替えは今のページのまま取り直す。
 - `src/react-dom-client.d.ts`: UMD 版の `ReactDOM` グローバルにある `createRoot` の型を補う宣言。
 - `dist/app.js`: `npm run build` の出力。Git の管理外。`server.mjs` が `/app.js` として配信する。
@@ -133,7 +135,7 @@ npm run format:check                                # 整形されているか�
   - API の応答の形 `{ currentUser, users }`・`{ tasks, total, page, pageSize, totalPages }`（`server.mjs` のルーティングと `task-search.mjs` の `listTaskPage` ／ `src/app.tsx` の `Session`・`TaskPage` とその型ガード `isSession`・`isTaskPage`）。1 ページの件数 5 はサーバーの `pageSize` だけに書き、画面は応答の `pageSize` を使う
   - API のパス `/api/session`・`/api/tasks` とクエリ名 `user`（`server.mjs` のルーティング ／ `src/app.tsx` の `App` と `switchUser`）
   - 利用者 ID の形式（`server.mjs` の `currentUser` の正規表現 `[a-z]+` ／ `data.mjs` の `users` の `id`）
-  - 検索・絞り込み・ページ分けのクエリ名 `keyword`・`status`・`assignee`・`page`（`server.mjs` の `GET /api/tasks` ／ `src/app.tsx` の `Conditions` と `getTasks`）
+  - 検索・絞り込み・ページ分けのクエリ名 `keyword`・`status`・`assignee`・`page`（`server.mjs` の `GET /api/tasks` ／ `src/app.tsx` の `TaskQuery` と `getTasks`、画面の URL を読み書きする `readTaskQuery`・`listUrl`。画面の URL のパラメータ名は API と同じにしている）
   - キーワードの最大文字数 100（`task-search.mjs` の `maxKeywordLength` ／ `src/app.tsx` の入力欄の `maxLength`）
 - **エラー応答の形**: サーバーは `{ message }`（日本語の文。利用者にそのまま見せられるもの）と適切なステータスコードで返す。
   - 注意: クライアントの `getJson` は応答の `message` を読まず、失敗するといつも「データを読み込めませんでした。」を表示する（直すには仕様が必要）。

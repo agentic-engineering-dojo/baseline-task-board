@@ -31,7 +31,22 @@ interface Conditions {
   assignee: string;
 }
 
+// GET /api/tasks に送る条件とページ番号。URL から読んだ値は不正なこともあるので文字列のまま送り、判定はサーバーに任せる
+interface TaskQuery {
+  keyword: string;
+  status: string;
+  assignee: string;
+  page: string;
+}
+// URL から読み込んだ一覧の状態。urlWasInvalid は URL の条件が不正で、条件なしで読み直したこと
+interface UrlListState {
+  conditions: Conditions;
+  taskPage: TaskPage;
+  urlWasInvalid: boolean;
+}
+
 const emptyConditions: Conditions = { keyword: "", status: "", assignee: "" };
+const emptyQuery: TaskQuery = { ...emptyConditions, page: "" };
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item: unknown) => typeof item === "string");
@@ -118,14 +133,58 @@ async function getJson<T>(path: string, isValid: (value: unknown) => value is T,
   return data;
 }
 
-function getTasks({ keyword, status, assignee }: Conditions, page: number): Promise<TaskPage> {
-  const query = new URLSearchParams({ keyword, status, assignee, page: String(page) });
+function getTasks({ keyword, status, assignee, page }: TaskQuery): Promise<TaskPage> {
+  const query = new URLSearchParams({ keyword, status, assignee, page });
   return getJson(`/api/tasks?${query.toString()}`, isTaskPage);
+}
+
+// URL の条件とページで一覧を取る。条件付きの URL で失敗したら、条件なしで読み直す（判定はサーバーに任せる）
+async function getTasksForUrl(search: string): Promise<UrlListState> {
+  const query = readTaskQuery(search);
+  try {
+    return { conditions: toConditions(query), taskPage: await getTasks(query), urlWasInvalid: false };
+  } catch (error) {
+    if (Object.values(query).every((value) => value === "")) throw error;
+    return { conditions: emptyConditions, taskPage: await getTasks(emptyQuery), urlWasInvalid: true };
+  }
 }
 
 // 選択欄の値をステータスにする。「すべて」や想定外の値は空文字
 function toStatusCondition(value: string): Conditions["status"] {
   return statuses.find((status) => status === value) ?? "";
+}
+
+function toConditions({ keyword, status, assignee }: TaskQuery): Conditions {
+  return { keyword, status: toStatusCondition(status), assignee };
+}
+
+// URL の「?…」から条件とページを読む。ないものは空文字、同じ名前が複数あれば最初の値
+function readTaskQuery(search: string): TaskQuery {
+  const params = new URLSearchParams(search);
+  return {
+    keyword: params.get("keyword") ?? "",
+    status: params.get("status") ?? "",
+    assignee: params.get("assignee") ?? "",
+    page: params.get("page") ?? "",
+  };
+}
+
+// 条件とページから一覧の URL を作る。空の条件と 1 ページ目の page は書かない
+function listUrl({ keyword, status, assignee }: Conditions, page: number): string {
+  const params = new URLSearchParams();
+  if (keyword) params.set("keyword", keyword);
+  if (status) params.set("status", status);
+  if (assignee) params.set("assignee", assignee);
+  if (page > 1) params.set("page", String(page));
+  const query = params.toString();
+  return query ? `/?${query}` : "/";
+}
+
+// 今の URL と違うときだけ書き換える。push なら履歴を 1 つ足し、そうでなければ今の履歴を置き換える
+function updateUrl(url: string, push: boolean) {
+  if (url === `${window.location.pathname}${window.location.search}`) return;
+  if (push) window.history.pushState(null, "", url);
+  else window.history.replaceState(null, "", url);
 }
 
 // ページ送りの左の「1–5 / 24件」
@@ -145,17 +204,43 @@ function App() {
   const [pending, setPending] = React.useState(true);
 
   React.useEffect(() => {
-    Promise.all([getJson("/api/session", isSession), getTasks(emptyConditions, 1)])
-      .then(([session, result]) => {
+    // 今の URL の条件とページで一覧を表示し、フォームもその条件にする。URL はそのページ番号に置き換える（履歴は増やさない）
+    async function showUrl() {
+      const { conditions, taskPage, urlWasInvalid } = await getTasksForUrl(window.location.search);
+      setConditions(conditions);
+      setSearchedConditions(conditions);
+      setTaskPage(taskPage);
+      updateUrl(listUrl(conditions, taskPage.page), false);
+      if (urlWasInvalid) setError("URL の検索条件が正しくないため、条件をクリアして表示しました。");
+    }
+
+    function handleError(error: unknown) {
+      setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
+    }
+
+    Promise.all([getJson("/api/session", isSession), showUrl()])
+      .then(([session]) => {
         setSession(session);
-        setTaskPage(result);
       })
-      .catch((error: unknown) => {
-        setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
-      })
+      .catch(handleError)
       .finally(() => {
         setPending(false);
       });
+
+    // ブラウザの「戻る」「進む」
+    function handlePopState() {
+      setError("");
+      setPending(true);
+      showUrl()
+        .catch(handleError)
+        .finally(() => {
+          setPending(false);
+        });
+    }
+    window.addEventListener("popstate", handlePopState);
+    return () => {
+      window.removeEventListener("popstate", handlePopState);
+    };
   }, []);
 
   async function switchUser(userId: string) {
@@ -164,9 +249,10 @@ function App() {
     try {
       const next = await getJson(`/api/session?user=${encodeURIComponent(userId)}`, isSession, { method: "POST" });
       // 今のページのまま取り直す（ページが減っていれば、サーバーが最後のページを返す）
-      const result = await getTasks(searchedConditions, taskPage?.page ?? 1);
+      const result = await getTasks({ ...searchedConditions, page: String(taskPage?.page ?? 1) });
       setSession(next);
       setTaskPage(result);
+      updateUrl(listUrl(searchedConditions, result.page), false);
     } catch (error) {
       setError(error instanceof Error ? error.message : "切り替えに失敗しました。");
     } finally {
@@ -179,9 +265,10 @@ function App() {
     setError("");
     setPending(true);
     try {
-      const result = await getTasks(nextConditions, page);
+      const result = await getTasks({ ...nextConditions, page: String(page) });
       setTaskPage(result);
       setSearchedConditions(nextConditions);
+      updateUrl(listUrl(nextConditions, result.page), true);
     } catch (error) {
       setError(error instanceof Error ? error.message : "データを読み込めませんでした。");
     } finally {
